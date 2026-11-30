@@ -106,6 +106,7 @@ public class SyncStorageRunner {
                     "Using existing file: " +
                             targetPath.toString()
             );
+            SyncStorageBinaryValidator.validateForCurrentPlatform(targetPath);
 
             // Make file executable for Unix-based systems
             if (
@@ -121,6 +122,7 @@ public class SyncStorageRunner {
                 "File not present, downloading from GitHub Releases"
         );
         downloadExecutableFromGitHub(targetPath);
+        SyncStorageBinaryValidator.validateForCurrentPlatform(targetPath);
 
         return targetPath.toString();
     }
@@ -434,6 +436,8 @@ public class SyncStorageRunner {
                     "SyncStorage executable not found: " + executablePath
             );
         }
+
+        SyncStorageBinaryValidator.validateForCurrentPlatform(path);
 
         if (!System.getProperty("os.name").toLowerCase().contains("windows")) {
             path.toFile().setExecutable(true);
