@@ -108,8 +108,10 @@ jobs:
         ls -la dist/jars/
         test "$(ls -A dist/jars)" || { echo "No jars produced"; exit 1; }
 
+        cp docs/install-release-jars.md dist/INSTALL.md
+
         ARCHIVE="adapters-java-${PROJECT_VERSION}-jars.zip"
-        (cd dist && zip -r "../${ARCHIVE}" jars)
+        (cd dist && zip -r "../${ARCHIVE}" jars INSTALL.md)
         ls -lh "${ARCHIVE}"
         echo "RELEASE_JAR_ARCHIVE=${ARCHIVE}" >> $GITHUB_ENV
 
