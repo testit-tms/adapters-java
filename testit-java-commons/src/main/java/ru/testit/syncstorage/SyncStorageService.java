@@ -164,8 +164,8 @@ public class SyncStorageService {
             );
             runner.start();
             return runner;
-        } catch (IllegalStateException e) {
-            // No usable port in preferred..+maxBump (or attach/register hard failure).
+        } catch (IllegalStateException | IllegalArgumentException e) {
+            // Port range exhausted, or syncStoragePath binary OS/arch mismatch.
             throw e;
         } catch (Exception e) {
             LOGGER.warn(

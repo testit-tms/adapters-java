@@ -31,6 +31,8 @@ on:
 jobs:
   jreleaser:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
 
     steps:
     - name: Checkout code
@@ -53,38 +55,6 @@ jobs:
         key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
         restore-keys: |
           ${{ runner.os }}-gradle-
-
-    - name: Install JReleaser CLI (manual setup)
-      run: |
-        set -euo pipefail
-        JRELEASER_VERSION="1.18.0"
-        mkdir -p ~/.jreleaser/bin
-
-        # Download via official get_jreleaser (Maven Central) — more reliable than GitHub Releases blobs.
-        curl -fsSL "https://git.io/get-jreleaser" -o get_jreleaser.java
-        java get_jreleaser.java "$JRELEASER_VERSION"
-        mv jreleaser-cli.jar ~/.jreleaser/bin/jreleaser.jar
-
-        # Fail fast if the file is not a valid jar (avoids "Invalid or corrupt jarfile" later).
-        jar tf ~/.jreleaser/bin/jreleaser.jar >/dev/null
-
-        cat > ~/.jreleaser/bin/jreleaser << 'EOF'
-        #!/bin/bash
-        exec java -jar "$HOME/.jreleaser/bin/jreleaser.jar" "$@"
-        EOF
-        chmod +x ~/.jreleaser/bin/jreleaser
-
-        echo "$HOME/.jreleaser/bin" >> "$GITHUB_PATH"
-
-    - name: Print JReleaser version and check Java
-      run: |
-        echo "Java version:"
-        java -version
-        echo "JReleaser version:"
-        jreleaser --version
-        echo "JReleaser path:"
-        which jreleaser
-        echo "JReleaser is running on JVM (not native binary)"
 
     - name: Extract version
       id: version
@@ -120,6 +90,75 @@ jobs:
         echo "PROJECT_VERSION=$VERSION" >> $GITHUB_ENV
         echo "version=$VERSION" >> $GITHUB_OUTPUT
         echo "✅ Final version: $VERSION"
+
+    # Fallback while Maven Central publish is flaky: attach jars to the GitHub Release first.
+    - name: Build JAR archive for GitHub Release
+      if: inputs.deploy_enabled
+      run: |
+        chmod +x ./gradlew
+        ./gradlew --no-daemon clean jar -DdisableSign=true
+
+        rm -rf dist
+        mkdir -p dist/jars
+        find . -path '*/build/libs/*.jar' \
+          ! -name '*-sources.jar' \
+          ! -name '*-javadoc.jar' \
+          -exec cp -v {} dist/jars/ \;
+
+        ls -la dist/jars/
+        test "$(ls -A dist/jars)" || { echo "No jars produced"; exit 1; }
+
+        ARCHIVE="adapters-java-${PROJECT_VERSION}-jars.zip"
+        (cd dist && zip -r "../${ARCHIVE}" jars)
+        ls -lh "${ARCHIVE}"
+        echo "RELEASE_JAR_ARCHIVE=${ARCHIVE}" >> $GITHUB_ENV
+
+    - name: Upload JAR archive to GitHub Release
+      if: inputs.deploy_enabled
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      run: |
+        if ! gh release view "${PROJECT_VERSION}" >/dev/null 2>&1; then
+          echo "Release ${PROJECT_VERSION} missing — creating draft"
+          gh release create "${PROJECT_VERSION}" \
+            --title "${PROJECT_VERSION}" \
+            --notes "Release ${PROJECT_VERSION}" \
+            --draft
+        fi
+        gh release upload "${PROJECT_VERSION}" "${RELEASE_JAR_ARCHIVE}" --clobber
+        echo "✅ Uploaded ${RELEASE_JAR_ARCHIVE} to release ${PROJECT_VERSION}"
+
+    - name: Install JReleaser CLI (manual setup)
+      run: |
+        set -euo pipefail
+        JRELEASER_VERSION="1.18.0"
+        mkdir -p ~/.jreleaser/bin
+
+        # Download via official get_jreleaser (Maven Central) — more reliable than GitHub Releases blobs.
+        curl -fsSL "https://git.io/get-jreleaser" -o get_jreleaser.java
+        java get_jreleaser.java "$JRELEASER_VERSION"
+        mv jreleaser-cli.jar ~/.jreleaser/bin/jreleaser.jar
+
+        # Fail fast if the file is not a valid jar (avoids "Invalid or corrupt jarfile" later).
+        jar tf ~/.jreleaser/bin/jreleaser.jar >/dev/null
+
+        cat > ~/.jreleaser/bin/jreleaser << 'EOF'
+        #!/bin/bash
+        exec java -jar "$HOME/.jreleaser/bin/jreleaser.jar" "$@"
+        EOF
+        chmod +x ~/.jreleaser/bin/jreleaser
+
+        echo "$HOME/.jreleaser/bin" >> "$GITHUB_PATH"
+
+    - name: Print JReleaser version and check Java
+      run: |
+        echo "Java version:"
+        java -version
+        echo "JReleaser version:"
+        jreleaser --version
+        echo "JReleaser path:"
+        which jreleaser
+        echo "JReleaser is running on JVM (not native binary)"
 
     - name: Make publish script executable
       run: chmod +x scripts/publish-maven-central.sh
