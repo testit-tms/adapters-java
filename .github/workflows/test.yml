@@ -145,6 +145,7 @@ jobs:
           - project_name: selenide-gradle-junit5
             configuration_id: SELENIDE_GRADLE_JUNIT5_CONFIGURATION_ID
             project_id: SELENIDE_GRADLE_JUNIT5_PROJECT_ID
+            needs_chrome: true
           - project_name: serenity2-gradle-junit4
             configuration_id: SERENITY2_GRADLE_JUNIT4_CONFIGURATION_ID
             project_id: SERENITY2_GRADLE_JUNIT4_PROJECT_ID
@@ -200,6 +201,19 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: ${{ env.PYTHON_VERSION }}
+      - name: Setup Chrome
+        if: matrix.needs_chrome == true
+        uses: browser-actions/setup-chrome@v1
+        with:
+          chrome-version: stable
+      - name: Configure Selenide for CI
+        if: matrix.needs_chrome == true
+        run: |
+          CHROME_BASE="/tmp/chrome-${{ github.run_id }}-${{ matrix.project_name }}"
+          CHROME_ARGS="--no-sandbox,--disable-dev-shm-usage,--disable-gpu,--remote-allow-origins=*"
+          echo "SELENIDE_CHROME_BASE=${CHROME_BASE}" >> $GITHUB_ENV
+          echo "SELENIDE_OPTS=-Dselenide.headless=true -Dchromeoptions.args=${CHROME_ARGS},--user-data-dir=${CHROME_BASE}-run1" >> $GITHUB_ENV
+          echo "SELENIDE_OPTS_MODE2=-Dselenide.headless=true -Dchromeoptions.args=${CHROME_ARGS},--user-data-dir=${CHROME_BASE}-run2" >> $GITHUB_ENV
       - name: Setup environment
         run: |
           for attempt in 1 2 3; do
@@ -247,8 +261,15 @@ jobs:
             && echo "sync-storage health: ok" \
             || echo "sync-storage health: not ready yet"
 
+          if [ -n "${SELENIDE_CHROME_BASE:-}" ]; then
+            pkill -f chromedriver || true
+            pkill -f "chrome.*--user-data-dir" || true
+            rm -rf "${SELENIDE_CHROME_BASE}"-* || true
+            sleep 1
+          fi
+
           chmod +x ./gradlew
-          ./gradlew test --no-daemon -DtmsUrl=${{ env.TMS_URL }} -DtmsPrivateToken=${{ env.TMS_PRIVATE_TOKEN }} \
+          ./gradlew test --no-daemon ${SELENIDE_OPTS:-} -DtmsUrl=${{ env.TMS_URL }} -DtmsPrivateToken=${{ env.TMS_PRIVATE_TOKEN }} \
           -DtmsProjectId=${{ env.TMS_PROJECT_ID }} -DtmsConfigurationId=${{ env.TMS_CONFIGURATION_ID }} \
           -DtmsAdapterMode=${{ env.TMS_ADAPTER_MODE }} -DtmsTestRunId=${{ env.TMS_TEST_RUN_ID }} \
           -DtmsCertValidation=${{ env.TMS_CERT_VALIDATION }} || true # ignore error code
@@ -300,8 +321,15 @@ jobs:
             && echo "sync-storage health: ok" \
             || echo "sync-storage health: not ready yet"
 
+          if [ -n "${SELENIDE_CHROME_BASE:-}" ]; then
+            pkill -f chromedriver || true
+            pkill -f "chrome.*--user-data-dir" || true
+            rm -rf "${SELENIDE_CHROME_BASE}"-* || true
+            sleep 1
+          fi
+
           chmod +x ./gradlew
-          ./gradlew test --no-daemon -DtmsUrl=${{ env.TMS_URL }} -DtmsPrivateToken=${{ env.TMS_PRIVATE_TOKEN }} \
+          ./gradlew test --no-daemon ${SELENIDE_OPTS:-} -DtmsUrl=${{ env.TMS_URL }} -DtmsPrivateToken=${{ env.TMS_PRIVATE_TOKEN }} \
           -DtmsProjectId=${{ env.TMS_PROJECT_ID }} -DtmsConfigurationId=${{ env.TMS_CONFIGURATION_ID }} \
           -DtmsAdapterMode=${{ env.TMS_ADAPTER_MODE }} -DtmsTestRunId=${{ env.TMS_TEST_RUN_ID }} \
           -DtmsCertValidation=${{ env.TMS_CERT_VALIDATION }} || true # ignore error code
@@ -332,9 +360,16 @@ jobs:
         run: |
           export TMS_ADAPTER_MODE=2
           cd java-examples/${{ matrix.project_name }}
+
+          if [ -n "${SELENIDE_CHROME_BASE:-}" ]; then
+            pkill -f chromedriver || true
+            pkill -f "chrome.*--user-data-dir" || true
+            rm -rf "${SELENIDE_CHROME_BASE}"-* || true
+            sleep 2
+          fi
           
           chmod +x ./gradlew
-          ./gradlew test --no-daemon -DtmsUrl=${{ env.TMS_URL }} -DtmsPrivateToken=${{ env.TMS_PRIVATE_TOKEN }} \
+          ./gradlew test --no-daemon ${SELENIDE_OPTS_MODE2:-${SELENIDE_OPTS:-}} -DtmsUrl=${{ env.TMS_URL }} -DtmsPrivateToken=${{ env.TMS_PRIVATE_TOKEN }} \
           -DtmsProjectId=${{ env.TMS_PROJECT_ID }} -DtmsConfigurationId=${{ env.TMS_CONFIGURATION_ID }} \
           -DtmsAdapterMode=${{ env.TMS_ADAPTER_MODE }} \
           -DtmsCertValidation=${{ env.TMS_CERT_VALIDATION }} || true # ignore error code
@@ -390,9 +425,16 @@ jobs:
             && echo "sync-storage health: ok" \
             || echo "sync-storage health: not ready yet"
 
+          if [ -n "${SELENIDE_CHROME_BASE:-}" ]; then
+            pkill -f chromedriver || true
+            pkill -f "chrome.*--user-data-dir" || true
+            rm -rf "${SELENIDE_CHROME_BASE}"-* || true
+            sleep 1
+          fi
+
           chmod +x ./gradlew
           # Full suite — adapter keeps only tests present in the filled run
-          ./gradlew test --no-daemon -DtmsUrl=${{ env.TMS_URL }} -DtmsPrivateToken=${{ env.TMS_PRIVATE_TOKEN }} \
+          ./gradlew test --no-daemon ${SELENIDE_OPTS:-} -DtmsUrl=${{ env.TMS_URL }} -DtmsPrivateToken=${{ env.TMS_PRIVATE_TOKEN }} \
           -DtmsProjectId=${{ env.TMS_PROJECT_ID }} -DtmsConfigurationId=${{ env.TMS_CONFIGURATION_ID }} \
           -DtmsAdapterMode=0 -DtmsTestRunId=${{ env.TMS_TEST_RUN_ID }} \
           -DtmsCertValidation=${{ env.TMS_CERT_VALIDATION }} || true
@@ -473,16 +515,24 @@ jobs:
             || echo "sync-storage health: not ready yet"
 
           FILTER="$(cat ../../${{ env.FILTER_FILE }})"
+
+          if [ -n "${SELENIDE_CHROME_BASE:-}" ]; then
+            pkill -f chromedriver || true
+            pkill -f "chrome.*--user-data-dir" || true
+            rm -rf "${SELENIDE_CHROME_BASE}"-* || true
+            sleep 1
+          fi
+
           chmod +x ./gradlew
           if [[ "${{ env.FILTER_FRAMEWORK }}" == "gradle-cucumber" ]]; then
-            ./gradlew test --no-daemon -DtmsUrl=${{ env.TMS_URL }} -DtmsPrivateToken=${{ env.TMS_PRIVATE_TOKEN }} \
+            ./gradlew test --no-daemon ${SELENIDE_OPTS:-} -DtmsUrl=${{ env.TMS_URL }} -DtmsPrivateToken=${{ env.TMS_PRIVATE_TOKEN }} \
             -DtmsProjectId=${{ env.TMS_PROJECT_ID }} -DtmsConfigurationId=${{ env.TMS_CONFIGURATION_ID }} \
             -DtmsAdapterMode=1 -DtmsTestRunId=${{ env.TMS_TEST_RUN_ID }} \
             -DtmsCertValidation=${{ env.TMS_CERT_VALIDATION }} \
             -Dcucumber.filter.name="$FILTER" || true
           else
             # FILTER contains --tests args from CLI
-            ./gradlew test --no-daemon -DtmsUrl=${{ env.TMS_URL }} -DtmsPrivateToken=${{ env.TMS_PRIVATE_TOKEN }} \
+            ./gradlew test --no-daemon ${SELENIDE_OPTS:-} -DtmsUrl=${{ env.TMS_URL }} -DtmsPrivateToken=${{ env.TMS_PRIVATE_TOKEN }} \
             -DtmsProjectId=${{ env.TMS_PROJECT_ID }} -DtmsConfigurationId=${{ env.TMS_CONFIGURATION_ID }} \
             -DtmsAdapterMode=1 -DtmsTestRunId=${{ env.TMS_TEST_RUN_ID }} \
             -DtmsCertValidation=${{ env.TMS_CERT_VALIDATION }} \
