@@ -65,7 +65,6 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
-      max-parallel: 8
       matrix:
         include:
           - project_name: gradle-junit4
@@ -269,6 +268,18 @@ jobs:
           fi
 
           chmod +x ./gradlew
+          for attempt in 1 2 3; do
+            if ./gradlew --no-daemon help; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo "gradle resolve (help) failed after 3 attempts" >&2
+              exit 1
+            fi
+            sleep_secs=$((attempt * 15))
+            echo "gradle resolve failed (attempt $attempt); retrying in ${sleep_secs}s..."
+            sleep "$sleep_secs"
+          done
           ./gradlew test --no-daemon ${SELENIDE_OPTS:-} -DtmsUrl=${{ env.TMS_URL }} -DtmsPrivateToken=${{ env.TMS_PRIVATE_TOKEN }} \
           -DtmsProjectId=${{ env.TMS_PROJECT_ID }} -DtmsConfigurationId=${{ env.TMS_CONFIGURATION_ID }} \
           -DtmsAdapterMode=${{ env.TMS_ADAPTER_MODE }} -DtmsTestRunId=${{ env.TMS_TEST_RUN_ID }} \
@@ -329,6 +340,18 @@ jobs:
           fi
 
           chmod +x ./gradlew
+          for attempt in 1 2 3; do
+            if ./gradlew --no-daemon help; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo "gradle resolve (help) failed after 3 attempts" >&2
+              exit 1
+            fi
+            sleep_secs=$((attempt * 15))
+            echo "gradle resolve failed (attempt $attempt); retrying in ${sleep_secs}s..."
+            sleep "$sleep_secs"
+          done
           ./gradlew test --no-daemon ${SELENIDE_OPTS:-} -DtmsUrl=${{ env.TMS_URL }} -DtmsPrivateToken=${{ env.TMS_PRIVATE_TOKEN }} \
           -DtmsProjectId=${{ env.TMS_PROJECT_ID }} -DtmsConfigurationId=${{ env.TMS_CONFIGURATION_ID }} \
           -DtmsAdapterMode=${{ env.TMS_ADAPTER_MODE }} -DtmsTestRunId=${{ env.TMS_TEST_RUN_ID }} \
@@ -368,6 +391,18 @@ jobs:
           fi
           
           chmod +x ./gradlew
+          for attempt in 1 2 3; do
+            if ./gradlew --no-daemon help; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo "gradle resolve (help) failed after 3 attempts" >&2
+              exit 1
+            fi
+            sleep_secs=$((attempt * 15))
+            echo "gradle resolve failed (attempt $attempt); retrying in ${sleep_secs}s..."
+            sleep "$sleep_secs"
+          done
           ./gradlew test --no-daemon ${SELENIDE_OPTS_MODE2:-${SELENIDE_OPTS:-}} -DtmsUrl=${{ env.TMS_URL }} -DtmsPrivateToken=${{ env.TMS_PRIVATE_TOKEN }} \
           -DtmsProjectId=${{ env.TMS_PROJECT_ID }} -DtmsConfigurationId=${{ env.TMS_CONFIGURATION_ID }} \
           -DtmsAdapterMode=2 \
@@ -433,6 +468,18 @@ jobs:
           fi
 
           chmod +x ./gradlew
+          for attempt in 1 2 3; do
+            if ./gradlew --no-daemon help; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo "gradle resolve (help) failed after 3 attempts" >&2
+              exit 1
+            fi
+            sleep_secs=$((attempt * 15))
+            echo "gradle resolve failed (attempt $attempt); retrying in ${sleep_secs}s..."
+            sleep "$sleep_secs"
+          done
           # Full suite — adapter keeps only tests present in the filled run
           ./gradlew test --no-daemon ${SELENIDE_OPTS:-} -DtmsUrl=${{ env.TMS_URL }} -DtmsPrivateToken=${{ env.TMS_PRIVATE_TOKEN }} \
           -DtmsProjectId=${{ env.TMS_PROJECT_ID }} -DtmsConfigurationId=${{ env.TMS_CONFIGURATION_ID }} \
@@ -524,6 +571,18 @@ jobs:
           fi
 
           chmod +x ./gradlew
+          for attempt in 1 2 3; do
+            if ./gradlew --no-daemon help; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo "gradle resolve (help) failed after 3 attempts" >&2
+              exit 1
+            fi
+            sleep_secs=$((attempt * 15))
+            echo "gradle resolve failed (attempt $attempt); retrying in ${sleep_secs}s..."
+            sleep "$sleep_secs"
+          done
           if [[ "${{ env.FILTER_FRAMEWORK }}" == "gradle-cucumber" ]]; then
             ./gradlew test --no-daemon ${SELENIDE_OPTS:-} -DtmsUrl=${{ env.TMS_URL }} -DtmsPrivateToken=${{ env.TMS_PRIVATE_TOKEN }} \
             -DtmsProjectId=${{ env.TMS_PROJECT_ID }} -DtmsConfigurationId=${{ env.TMS_CONFIGURATION_ID }} \
