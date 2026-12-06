@@ -65,6 +65,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
+      max-parallel: 8
       matrix:
         include:
           - project_name: gradle-junit4
@@ -194,13 +195,25 @@ jobs:
           distribution: ${{ env.JAVA_DISTRIBUTION }}
           java-package: jdk
           java-version: ${{ matrix.java_version || env.JAVA_VERSION }}
+          cache: gradle
       - name: Setup python
         uses: actions/setup-python@v5
         with:
           python-version: ${{ env.PYTHON_VERSION }}
       - name: Setup environment
         run: |
-          ./gradlew --no-daemon -DdisableSign=true publishToMavenLocal
+          for attempt in 1 2 3; do
+            if ./gradlew --no-daemon -DdisableSign=true publishToMavenLocal; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo "publishToMavenLocal failed after 3 attempts" >&2
+              exit 1
+            fi
+            sleep_secs=$((attempt * 15))
+            echo "publishToMavenLocal failed (attempt $attempt); retrying in ${sleep_secs}s..."
+            sleep "$sleep_secs"
+          done
           dotnet build --configuration Debug --property WarningLevel=0 api-validator-dotnet
           pip install ./testit-cli
 
