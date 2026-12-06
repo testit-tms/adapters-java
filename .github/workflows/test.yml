@@ -358,7 +358,6 @@ jobs:
 
       - name: Test Adapter Mode 2
         run: |
-          export TMS_ADAPTER_MODE=2
           cd java-examples/${{ matrix.project_name }}
 
           if [ -n "${SELENIDE_CHROME_BASE:-}" ]; then
@@ -371,12 +370,13 @@ jobs:
           chmod +x ./gradlew
           ./gradlew test --no-daemon ${SELENIDE_OPTS_MODE2:-${SELENIDE_OPTS:-}} -DtmsUrl=${{ env.TMS_URL }} -DtmsPrivateToken=${{ env.TMS_PRIVATE_TOKEN }} \
           -DtmsProjectId=${{ env.TMS_PROJECT_ID }} -DtmsConfigurationId=${{ env.TMS_CONFIGURATION_ID }} \
-          -DtmsAdapterMode=${{ env.TMS_ADAPTER_MODE }} \
+          -DtmsAdapterMode=2 \
           -DtmsCertValidation=${{ env.TMS_CERT_VALIDATION }} || true # ignore error code
 
+          # Mode 2 creates its own test run — do not wait on the previous realtime TMS_TEST_RUN_ID.
           if curl -sf --connect-timeout 2 --max-time 3 http://127.0.0.1:49152/health >/dev/null; then
             curl -sf --max-time 300 \
-              "http://127.0.0.1:49152/wait-completion?testRunId=${{ env.TMS_TEST_RUN_ID }}" \
+              "http://127.0.0.1:49152/wait-completion" \
               && echo "wait-completion: ok" \
               || echo "wait-completion: sync-storage closed during wait"
           else
