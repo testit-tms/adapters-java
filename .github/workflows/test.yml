@@ -204,7 +204,12 @@ jobs:
           ./gradlew --no-daemon -DdisableSign=true publishToMavenLocal
           dotnet build --configuration Debug --property WarningLevel=0 api-validator-dotnet
           pip install ./testit-cli
-          
+
+      - name: Clear Project AutoTests
+        env:
+          TMS_TEST_RUN_ID: skip
+        run: |
+          dotnet test --configuration Debug --no-build --filter "FullyQualifiedName~ClearProjectAutoTests" --logger:"console;verbosity=detailed" api-validator-dotnet
 
       - name: Create TestRun
         run: |
@@ -256,7 +261,7 @@ jobs:
           # cat /home/runner/work/adapters-java/adapters-java/java-examples/gradle-junit5/build/.caches/shutdown.log
       - name: Validate
         run: |
-          dotnet test --configuration Debug --no-build --logger:"console;verbosity=detailed" api-validator-dotnet
+          dotnet test --configuration Debug --no-build --filter "FullyQualifiedName!~ClearProjectAutoTests" --logger:"console;verbosity=detailed" api-validator-dotnet
 
 
       - name: Create TestRun
@@ -308,7 +313,7 @@ jobs:
 
       - name: Validate importRealtime=true
         run: |
-          dotnet test --configuration Debug --no-build --logger:"console;verbosity=detailed" api-validator-dotnet
+          dotnet test --configuration Debug --no-build --filter "FullyQualifiedName!~ClearProjectAutoTests" --logger:"console;verbosity=detailed" api-validator-dotnet
 
 
       - name: Test Adapter Mode 2
@@ -338,7 +343,7 @@ jobs:
       - name: Validate Again
         run: |
           export TMS_TEST_RUN_ID=skip
-          dotnet test --configuration Debug --no-build --logger:"console;verbosity=detailed" api-validator-dotnet
+          dotnet test --configuration Debug --no-build --filter "FullyQualifiedName!~ClearProjectAutoTests" --logger:"console;verbosity=detailed" api-validator-dotnet
 
       # --- Mode 0: full suite, adapter filters by filled test run ---
       - name: Create filled TestRun Mode 0
@@ -398,7 +403,7 @@ jobs:
       - name: Validate Mode 0
         run: |
           export TMS_EXPECTED_EXTERNAL_IDS_FILE="${GITHUB_WORKSPACE}/${{ env.SUBSET_IDS_FILE }}"
-          dotnet test --configuration Debug --no-build --logger:"console;verbosity=detailed" api-validator-dotnet
+          dotnet test --configuration Debug --no-build --filter "FullyQualifiedName!~ClearProjectAutoTests" --logger:"console;verbosity=detailed" api-validator-dotnet
 
       # --- autotests_filter + mode 1 (skip jbehave — no FilterFactory) ---
       - name: Create filled TestRun Filter
@@ -491,4 +496,4 @@ jobs:
         if: ${{ !startsWith(matrix.project_name, 'jbehave') }}
         run: |
           export TMS_EXPECTED_EXTERNAL_IDS_FILE="${GITHUB_WORKSPACE}/${{ env.SUBSET_IDS_FILE }}"
-          dotnet test --configuration Debug --no-build --logger:"console;verbosity=detailed" api-validator-dotnet
+          dotnet test --configuration Debug --no-build --filter "FullyQualifiedName!~ClearProjectAutoTests" --logger:"console;verbosity=detailed" api-validator-dotnet
