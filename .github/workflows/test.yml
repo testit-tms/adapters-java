@@ -65,6 +65,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
+      max-parallel: 8
       matrix:
         include:
           - project_name: gradle-junit4
@@ -177,7 +178,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: testit-tms/java-examples
-          ref: main
+          ref: feat/TMS-38946   # temporary; drop after merge to main
           path: java-examples
       - name: Show validator/examples SHAs
         run: |
