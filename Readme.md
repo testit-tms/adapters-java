@@ -25,9 +25,13 @@ The repository contains new versions of adaptors for JVM-based test frameworks.
 2. Starting with 5.2, we have added a TMS postscript, which means that the utility is compatible with a specific enterprise version. 
 3. If you are in doubt about which version to use, check with the support staff: support@testit.software or https://help.testit.software/help
 
-## JitPack (fallback when Maven Central is down)
+## Install (TMS 6.0+)
 
-Builds: [jitpack.io/#testit-tms/adapters-java](https://jitpack.io/#testit-tms/adapters-java)
+For **TMS 6.0+** adapter versions use [JitPack](https://jitpack.io/#testit-tms/adapters-java).  
+Coordinates: `com.github.testit-tms.adapters-java:<module>:<tag>`  
+(replace `<module>` / `<tag>`, e.g. `testit-adapter-junit5` / `4.2.2-TMS-6.0`).
+
+### Gradle (Kotlin DSL)
 
 ```kotlin
 repositories {
@@ -36,9 +40,40 @@ repositories {
 }
 
 dependencies {
-    // Multi-module coordinates: com.github.testit-tms.adapters-java:<module>:<tag>
-    implementation("com.github.testit-tms.adapters-java:testit-adapter-junit5:4.2.7")
+    implementation("com.github.testit-tms.adapters-java:testit-adapter-junit5:4.2.2-TMS-6.0")
 }
+```
+
+### Gradle (Groovy)
+
+```groovy
+repositories {
+    mavenCentral()
+    maven { url 'https://jitpack.io' }
+}
+
+dependencies {
+    implementation 'com.github.testit-tms.adapters-java:testit-adapter-junit5:4.2.2-TMS-6.0'
+}
+```
+
+### Maven
+
+```xml
+<repositories>
+  <repository>
+    <id>jitpack.io</id>
+    <url>https://jitpack.io</url>
+  </repository>
+</repositories>
+
+<dependencies>
+  <dependency>
+    <groupId>com.github.testit-tms.adapters-java</groupId>
+    <artifactId>testit-adapter-junit5</artifactId>
+    <version>4.2.2-TMS-6.0</version>
+  </dependency>
+</dependencies>
 ```
 
 Supported test frameworks :
