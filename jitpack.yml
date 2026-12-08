@@ -1,0 +1,6 @@
+# JitPack build config: https://docs.jitpack.io/building/
+# Default JitPack JDK is 8; junit6 / cucumber8 need 17+.
+jdk:
+  - openjdk17
+install:
+  - ./gradlew clean build publishToMavenLocal -x test -DdisableSign=true --no-daemon
