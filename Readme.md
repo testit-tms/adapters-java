@@ -25,6 +25,21 @@ The repository contains new versions of adaptors for JVM-based test frameworks.
 2. Starting with 5.2, we have added a TMS postscript, which means that the utility is compatible with a specific enterprise version. 
 3. If you are in doubt about which version to use, check with the support staff: support@testit.software or https://help.testit.software/help
 
+## JitPack (fallback when Maven Central is down)
+
+Builds: [jitpack.io/#testit-tms/adapters-java](https://jitpack.io/#testit-tms/adapters-java)
+
+```kotlin
+repositories {
+    mavenCentral()
+    maven { url = uri("https://jitpack.io") }
+}
+
+dependencies {
+    // Multi-module coordinates: com.github.testit-tms.adapters-java:<module>:<tag>
+    implementation("com.github.testit-tms.adapters-java:testit-adapter-junit5:4.2.7")
+}
+```
 
 Supported test frameworks :
  1. [TestNG](https://github.com/testit-tms/adapters-java/tree/main/testit-adapter-testng)
