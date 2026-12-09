@@ -5,27 +5,41 @@
 
 ### Installation
 
-#### Maven Users
+For **TMS 6.0+** use [JitPack](https://jitpack.io/#testit-tms/adapters-java).  
+Coordinates: `com.github.testit-tms.adapters-java:testit-adapter-cucumber5:<tag>` (e.g. `4.2.2-TMS-6.0`, or `[0,)` for latest).
 
-Add this dependency to your project POM:
+#### Maven users
+
+Add the JitPack repository and dependency to your project POM:
 
 ```xml
+<repositories>
+  <repository>
+    <id>jitpack.io</id>
+    <url>https://jitpack.io</url>
+  </repository>
+</repositories>
+
 <dependency>
-    <groupId>ru.testit</groupId>
+    <groupId>com.github.testit-tms.adapters-java</groupId>
     <artifactId>testit-adapter-cucumber5</artifactId>
-    <version>2.3.4</version>
+    <version>4.2.2-TMS-6.0</version>
     <scope>compile</scope>
 </dependency>
 ```
 
-#### Gradle Users
+#### Gradle users
 
-Add this dependency to your project build file:
+Add the JitPack repository and dependency to your project build file:
 
 ```groovy
-implementation "ru.testit:testit-adapter-cucumber5:2.3.4"
-```
+repositories {
+    mavenCentral()
+    maven { url 'https://jitpack.io' }
+}
 
+implementation "com.github.testit-tms.adapters-java:testit-adapter-cucumber5:4.2.2-TMS-6.0"
+```
 ## Usage
 
 
@@ -49,8 +63,14 @@ examples:
         <maven.compiler.source>8</maven.compiler.source>
         <maven.compiler.target>8</maven.compiler.target>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <adapter.version>2.3.4</adapter.version>
+        <adapter.version>4.2.2-TMS-6.0</adapter.version>
     </properties>
+    <repositories>
+        <repository>
+            <id>jitpack.io</id>
+            <url>https://jitpack.io</url>
+        </repository>
+    </repositories>
     <dependencies>
         <dependency>
             <groupId>org.testng</groupId>
@@ -58,12 +78,12 @@ examples:
             <version>7.5</version>
         </dependency>
         <dependency>
-            <groupId>ru.testit</groupId>
+            <groupId>com.github.testit-tms.adapters-java</groupId>
             <artifactId>testit-java-commons</artifactId>
             <version>${adapter.version}</version>
         </dependency>
         <dependency>
-            <groupId>ru.testit</groupId>
+            <groupId>com.github.testit-tms.adapters-java</groupId>
             <artifactId>testit-adapter-cucumber5</artifactId>
             <version>${adapter.version}</version>
         </dependency>
@@ -103,8 +123,14 @@ examples:
         <maven.compiler.source>8</maven.compiler.source>
         <maven.compiler.target>8</maven.compiler.target>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <adapter.version>2.3.4</adapter.version>
+        <adapter.version>4.2.2-TMS-6.0</adapter.version>
     </properties>
+    <repositories>
+        <repository>
+            <id>jitpack.io</id>
+            <url>https://jitpack.io</url>
+        </repository>
+    </repositories>
     <dependencies>
         <dependency>
             <groupId>org.junit.jupiter</groupId>
@@ -117,12 +143,12 @@ examples:
             <version>5.8.1</version>
         </dependency>
         <dependency>
-            <groupId>ru.testit</groupId>
+            <groupId>com.github.testit-tms.adapters-java</groupId>
             <artifactId>testit-java-commons</artifactId>
             <version>${adapter.version}</version>
         </dependency>
         <dependency>
-            <groupId>ru.testit</groupId>
+            <groupId>com.github.testit-tms.adapters-java</groupId>
             <artifactId>testit-adapter-cucumber5</artifactId>
             <version>${adapter.version}</version>
         </dependency>
@@ -168,8 +194,14 @@ examples:
         <maven.compiler.source>8</maven.compiler.source>
         <maven.compiler.target>8</maven.compiler.target>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <adapter.version>2.3.4</adapter.version>
+        <adapter.version>4.2.2-TMS-6.0</adapter.version>
     </properties>
+    <repositories>
+        <repository>
+            <id>jitpack.io</id>
+            <url>https://jitpack.io</url>
+        </repository>
+    </repositories>
     <dependencies>
         <dependency>
             <groupId>junit</groupId>
@@ -182,12 +214,12 @@ examples:
             <version>1.6.3</version>
         </dependency>
         <dependency>
-            <groupId>ru.testit</groupId>
+            <groupId>com.github.testit-tms.adapters-java</groupId>
             <artifactId>testit-java-commons</artifactId>
             <version>${adapter.version}</version>
         </dependency>
         <dependency>
-            <groupId>ru.testit</groupId>
+            <groupId>com.github.testit-tms.adapters-java</groupId>
             <artifactId>testit-adapter-cucumber5</artifactId>
             <version>${adapter.version}</version>
         </dependency>
@@ -237,14 +269,15 @@ version "1.0-SNAPSHOT"
 repositories {
     mavenCentral()
     mavenLocal()
+    maven { url 'https://jitpack.io' }
 }
 
 def cucumberVersion = "5.1.2"
 def cucumberGherkinVersion = "5.1.0"
 
 dependencies {
-    testImplementation "ru.testit:testit-adapter-cucumber5:2.3.4"
-    testImplementation "ru.testit:testit-java-commons:2.3.4"
+    testImplementation "com.github.testit-tms.adapters-java:testit-adapter-cucumber5:4.2.2-TMS-6.0"
+    testImplementation "com.github.testit-tms.adapters-java:testit-java-commons:4.2.2-TMS-6.0"
     testImplementation "org.testng:testng:7.5"
     testImplementation("io.cucumber:gherkin:$cucumberGherkinVersion")
     testImplementation("io.cucumber:cucumber-core:$cucumberVersion")
@@ -274,14 +307,15 @@ version "1.0-SNAPSHOT"
 repositories {
     mavenCentral()
     mavenLocal()
+    maven { url 'https://jitpack.io' }
 }
 
 def cucumberVersion = "5.5.0"
 def cucumberGherkinVersion = "5.1.0"
 
 dependencies {
-    testImplementation "ru.testit:testit-adapter-cucumber5:2.3.4"
-    testImplementation "ru.testit:testit-java-commons:2.3.4"
+    testImplementation "com.github.testit-tms.adapters-java:testit-adapter-cucumber5:4.2.2-TMS-6.0"
+    testImplementation "com.github.testit-tms.adapters-java:testit-java-commons:4.2.2-TMS-6.0"
     testImplementation("io.cucumber:gherkin:$cucumberGherkinVersion")
     testImplementation("io.cucumber:cucumber-core:$cucumberVersion")
     testImplementation("io.cucumber:cucumber-java:$cucumberVersion")
@@ -313,6 +347,7 @@ version "1.0-SNAPSHOT"
 repositories {
     mavenCentral()
     mavenLocal()
+    maven { url 'https://jitpack.io' }
 }
 
 def cucumberVersion = "5.5.0"
@@ -320,8 +355,8 @@ def cucumberGherkinVersion = "5.1.0"
 def junit4Version = "4.12"
 
 dependencies {
-    testImplementation "ru.testit:testit-adapter-cucumber5:2.3.4"
-    testImplementation "ru.testit:testit-java-commons:2.3.4"
+    testImplementation "com.github.testit-tms.adapters-java:testit-adapter-cucumber5:4.2.2-TMS-6.0"
+    testImplementation "com.github.testit-tms.adapters-java:testit-java-commons:4.2.2-TMS-6.0"
     testImplementation("io.cucumber:gherkin:$cucumberGherkinVersion")
     testImplementation("io.cucumber:cucumber-core:$cucumberVersion")
     testImplementation("io.cucumber:cucumber-java:$cucumberVersion")

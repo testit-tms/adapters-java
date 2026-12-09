@@ -6,28 +6,41 @@
 
 ### Installation
 
+For **TMS 6.0+** use [JitPack](https://jitpack.io/#testit-tms/adapters-java).  
+Coordinates: `com.github.testit-tms.adapters-java:testit-adapter-selenide:<tag>` (e.g. `4.2.2-TMS-6.0`, or `[0,)` for latest).
+
 #### Maven users
 
-Add this dependency to your project POM:
+Add the JitPack repository and dependency to your project POM:
 
 ```xml
+<repositories>
+  <repository>
+    <id>jitpack.io</id>
+    <url>https://jitpack.io</url>
+  </repository>
+</repositories>
 
 <dependency>
-    <groupId>ru.testit</groupId>
+    <groupId>com.github.testit-tms.adapters-java</groupId>
     <artifactId>testit-adapter-selenide</artifactId>
-    <version>2.3.4</version>
+    <version>4.2.2-TMS-6.0</version>
     <scope>compile</scope>
 </dependency>
 ```
 
 #### Gradle users
 
-Add this dependency to your project build file:
+Add the JitPack repository and dependency to your project build file:
 
 ```groovy
-implementation "ru.testit:testit-adapter-selenide:2.3.4"
-```
+repositories {
+    mavenCentral()
+    maven { url 'https://jitpack.io' }
+}
 
+implementation "com.github.testit-tms.adapters-java:testit-adapter-selenide:4.2.2-TMS-6.0"
+```
 ## Usage
 
 #### Maven users
@@ -39,8 +52,14 @@ implementation "ru.testit:testit-adapter-selenide:2.3.4"
         <maven.compiler.target>8</maven.compiler.target>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <aspectj.version>1.9.22</aspectj.version>
-        <adapter.version>2.3.4</adapter.version>
+        <adapter.version>4.2.2-TMS-6.0</adapter.version>
     </properties>
+    <repositories>
+        <repository>
+            <id>jitpack.io</id>
+            <url>https://jitpack.io</url>
+        </repository>
+    </repositories>
     <dependencies>
         <dependency>
             <groupId>org.junit.jupiter</groupId>
@@ -58,17 +77,17 @@ implementation "ru.testit:testit-adapter-selenide:2.3.4"
             <version>5.7.0</version>
         </dependency>
         <dependency>
-            <groupId>ru.testit</groupId>
+            <groupId>com.github.testit-tms.adapters-java</groupId>
             <artifactId>testit-java-commons</artifactId>
             <version>${adapter.version}</version>
         </dependency>
         <dependency>
-            <groupId>ru.testit</groupId>
+            <groupId>com.github.testit-tms.adapters-java</groupId>
             <artifactId>testit-adapter-selenide</artifactId>
             <version>${adapter.version}</version>
         </dependency>
         <dependency>
-            <groupId>ru.testit</groupId>
+            <groupId>com.github.testit-tms.adapters-java</groupId>
             <artifactId>testit-adapter-junit5</artifactId>
             <version>${adapter.version}</version>
         </dependency>
@@ -165,13 +184,14 @@ tasks.withType(JavaCompile) {
 repositories {
     mavenCentral()
     mavenLocal()
+    maven { url 'https://jitpack.io' }
 }
 
 dependencies {
     testImplementation "org.aspectj:aspectjrt:1.9.22"
-    testImplementation "ru.testit:testit-adapter-selenide:2.3.4"
-    testImplementation "ru.testit:testit-adapter-junit5:2.3.4"
-    testImplementation "ru.testit:testit-java-commons:2.3.4"
+    testImplementation "com.github.testit-tms.adapters-java:testit-adapter-selenide:4.2.2-TMS-6.0"
+    testImplementation "com.github.testit-tms.adapters-java:testit-adapter-junit5:4.2.2-TMS-6.0"
+    testImplementation "com.github.testit-tms.adapters-java:testit-java-commons:4.2.2-TMS-6.0"
     testImplementation "org.junit.jupiter:junit-jupiter-api:5.6.0"
     testImplementation "org.junit.jupiter:junit-jupiter-engine:5.6.0"
     testImplementation "org.junit.jupiter:junit-jupiter-params:5.6.0"
@@ -369,7 +389,7 @@ public class ExampleTests {
 
         SelenideElement searchField = getElementByXpath("//h1[contains(@class,\"title\")]");
 
-        searchField.shouldHave(text("????N?N‚?µ???° ???»N? N???Nˆ?°???»?µ????N? N‚?µN?N‚??Nˆ?????°?????µ??"));
+        searchField.shouldHave(text("????N?Nï¿½?ï¿½???ï¿½ ???ï¿½N? N???Nï¿½?ï¿½???ï¿½?ï¿½????N? Nï¿½?ï¿½N?Nï¿½??Nï¿½?????ï¿½?????ï¿½??"));
     }
 
     @Test
@@ -378,7 +398,7 @@ public class ExampleTests {
 
         SelenideElement searchField = getElementByXpath("//h1[contains(@class,\"title\")]");
 
-        searchField.shouldHave(text("????N?N‚?µ???° N???Nˆ?°???»?µ????N? N‚?µN?N‚??Nˆ?????°?????µ??"));
+        searchField.shouldHave(text("????N?Nï¿½?ï¿½???ï¿½ N???Nï¿½?ï¿½???ï¿½?ï¿½????N? Nï¿½?ï¿½N?Nï¿½??Nï¿½?????ï¿½?????ï¿½??"));
     }
 
     @Step

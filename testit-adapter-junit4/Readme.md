@@ -10,28 +10,41 @@
 
 ### Installation
 
+For **TMS 6.0+** use [JitPack](https://jitpack.io/#testit-tms/adapters-java).  
+Coordinates: `com.github.testit-tms.adapters-java:testit-adapter-junit4:<tag>` (e.g. `4.2.2-TMS-6.0`, or `[0,)` for latest).
+
 #### Maven users
 
-Add this dependency to your project POM:
+Add the JitPack repository and dependency to your project POM:
 
 ```xml
+<repositories>
+  <repository>
+    <id>jitpack.io</id>
+    <url>https://jitpack.io</url>
+  </repository>
+</repositories>
 
 <dependency>
-    <groupId>ru.testit</groupId>
+    <groupId>com.github.testit-tms.adapters-java</groupId>
     <artifactId>testit-adapter-junit4</artifactId>
-    <version>2.3.4</version>
+    <version>4.2.2-TMS-6.0</version>
     <scope>compile</scope>
 </dependency>
 ```
 
 #### Gradle users
 
-Add this dependency to your project build file:
+Add the JitPack repository and dependency to your project build file:
 
 ```groovy
-implementation "ru.testit:testit-adapter-junit4:2.3.4"
-```
+repositories {
+    mavenCentral()
+    maven { url 'https://jitpack.io' }
+}
 
+implementation "com.github.testit-tms.adapters-java:testit-adapter-junit4:4.2.2-TMS-6.0"
+```
 ## Usage
 
 #### Maven users
@@ -43,8 +56,14 @@ implementation "ru.testit:testit-adapter-junit4:2.3.4"
         <maven.compiler.target>8</maven.compiler.target>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <aspectj.version>1.9.22</aspectj.version>
-        <adapter.version>2.3.4</adapter.version>
+        <adapter.version>4.2.2-TMS-6.0</adapter.version>
     </properties>
+    <repositories>
+        <repository>
+            <id>jitpack.io</id>
+            <url>https://jitpack.io</url>
+        </repository>
+    </repositories>
     <dependencies>
         <dependency>
             <groupId>junit</groupId>
@@ -57,12 +76,12 @@ implementation "ru.testit:testit-adapter-junit4:2.3.4"
             <version>1.6.3</version>
         </dependency>
         <dependency>
-            <groupId>ru.testit</groupId>
+            <groupId>com.github.testit-tms.adapters-java</groupId>
             <artifactId>testit-java-commons</artifactId>
             <version>${adapter.version}</version>
         </dependency>
         <dependency>
-            <groupId>ru.testit</groupId>
+            <groupId>com.github.testit-tms.adapters-java</groupId>
             <artifactId>testit-adapter-junit4</artifactId>
             <version>${adapter.version}</version>
         </dependency>
@@ -148,12 +167,13 @@ tasks.withType(JavaCompile) {
 repositories {
     mavenCentral()
     mavenLocal()
+    maven { url 'https://jitpack.io' }
 }
 
 dependencies {
     testImplementation "org.aspectj:aspectjrt:1.9.22"
-    testImplementation "ru.testit:testit-adapter-junit4:2.3.4"
-    testImplementation "ru.testit:testit-java-commons:2.3.4"
+    testImplementation "com.github.testit-tms.adapters-java:testit-adapter-junit4:4.2.2-TMS-6.0"
+    testImplementation "com.github.testit-tms.adapters-java:testit-java-commons:4.2.2-TMS-6.0"
     testImplementation "junit:junit:4.12"
     testImplementation "org.junit.platform:junit-platform-runner:1.6.3"
     aspectConfig "org.aspectj:aspectjweaver:1.9.22"
@@ -328,7 +348,7 @@ public class SampleTest {
     @ExternalId("Simple_test_2")
     @WorkItemId("12345")
     @DisplayName("Simple test 2")
-    @Title("test a„–2")
+    @Title("test aï¿½ï¿½2")
     @Links(links = {@Link(url = "www.1.ru", title = "firstLink", description = "firstLinkDesc", type = LinkType.RELATED),
             @Link(url = "www.3.ru", title = "thirdLink", description = "thirdLinkDesc", type = LinkType.ISSUE),
             @Link(url = "www.2.ru", title = "secondLink", description = "secondLinkDesc", type = LinkType.BLOCKED_BY)})
