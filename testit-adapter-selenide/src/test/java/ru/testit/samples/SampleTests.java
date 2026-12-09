@@ -36,7 +36,8 @@ public class SampleTests {
 
         SelenideElement searchField = getElementByXpath("//h1[contains(@class,\"title\")]");
 
-        searchField.shouldHave(text("Система для управления тестированием"));
+        // Intentional fail: wrong headline text
+        searchField.shouldHave(text("System for test management"));
     }
 
     @Test
@@ -45,7 +46,7 @@ public class SampleTests {
 
         SelenideElement searchField = getElementByXpath("//h1[contains(@class,\"title\")]");
 
-        searchField.shouldHave(text("Система управления тестированием"));
+        searchField.shouldHave(text("Test management system"));
     }
 
     @Step

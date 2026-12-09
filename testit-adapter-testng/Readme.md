@@ -6,28 +6,41 @@
 
 ### Installation
 
-#### Maven Users
+For **TMS 6.0+** use [JitPack](https://jitpack.io/#testit-tms/adapters-java).  
+Coordinates: `com.github.testit-tms.adapters-java:testit-adapter-testng:<tag>` (e.g. `4.2.2-TMS-6.0`, or `[0,)` for latest).
 
-Add this dependency to your project POM:
+#### Maven users
+
+Add the JitPack repository and dependency to your project POM:
 
 ```xml
+<repositories>
+  <repository>
+    <id>jitpack.io</id>
+    <url>https://jitpack.io</url>
+  </repository>
+</repositories>
 
 <dependency>
-    <groupId>ru.testit</groupId>
+    <groupId>com.github.testit-tms.adapters-java</groupId>
     <artifactId>testit-adapter-testng</artifactId>
-    <version>2.3.4</version>
+    <version>4.2.2-TMS-6.0</version>
     <scope>compile</scope>
 </dependency>
 ```
 
-#### Gradle Users
+#### Gradle users
 
-Add this dependency to your project build file:
+Add the JitPack repository and dependency to your project build file:
 
 ```groovy
-implementation "ru.testit:testit-adapter-testng:2.3.4"
-```
+repositories {
+    mavenCentral()
+    maven { url 'https://jitpack.io' }
+}
 
+implementation "com.github.testit-tms.adapters-java:testit-adapter-testng:4.2.2-TMS-6.0"
+```
 ## Usage
 
 #### Maven Users
@@ -39,9 +52,15 @@ implementation "ru.testit:testit-adapter-testng:2.3.4"
         <maven.compiler.target>8</maven.compiler.target>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <aspectj.version>1.9.22</aspectj.version>
-        <adapter.version>2.3.4</adapter.version>
+        <adapter.version>4.2.2-TMS-6.0</adapter.version>
         <aspectj-maven-plugin.version>1.14</aspectj-maven-plugin.version>
     </properties>
+    <repositories>
+        <repository>
+            <id>jitpack.io</id>
+            <url>https://jitpack.io</url>
+        </repository>
+    </repositories>
     <dependencies>
         <dependency>
             <groupId>org.testng</groupId>
@@ -49,12 +68,12 @@ implementation "ru.testit:testit-adapter-testng:2.3.4"
             <version>7.5</version>
         </dependency>
         <dependency>
-            <groupId>ru.testit</groupId>
+            <groupId>com.github.testit-tms.adapters-java</groupId>
             <artifactId>testit-adapter-testng</artifactId>
             <version>${adapter.version}</version>
         </dependency>
            <dependency>
-            <groupId>ru.testit</groupId>
+            <groupId>com.github.testit-tms.adapters-java</groupId>
             <artifactId>testit-java-commons</artifactId>
             <version>${adapter.version}</version>
         </dependency>
@@ -139,12 +158,13 @@ tasks.withType(JavaCompile) {
 repositories {
     mavenCentral()
     mavenLocal()
+    maven { url 'https://jitpack.io' }
 }
 
 dependencies {
     testImplementation "org.aspectj:aspectjrt:1.9.22"
-    testImplementation "ru.testit:testit-adapter-testng:2.3.4"
-    testImplementation "ru.testit:testit-java-commons:2.3.4"
+    testImplementation "com.github.testit-tms.adapters-java:testit-adapter-testng:4.2.2-TMS-6.0"
+    testImplementation "com.github.testit-tms.adapters-java:testit-java-commons:4.2.2-TMS-6.0"
     testImplementation "org.testng:testng:7.5"
     aspectConfig "org.aspectj:aspectjweaver:1.9.22"
 }

@@ -5,27 +5,41 @@
 
 ### Installation
 
-#### Maven Users
+For **TMS 6.0+** use [JitPack](https://jitpack.io/#testit-tms/adapters-java).  
+Coordinates: `com.github.testit-tms.adapters-java:testit-adapter-jbehave:<tag>` (e.g. `4.2.2-TMS-6.0`, or `[0,)` for latest).
 
-Add this dependency to your project POM:
+#### Maven users
+
+Add the JitPack repository and dependency to your project POM:
 
 ```xml
+<repositories>
+  <repository>
+    <id>jitpack.io</id>
+    <url>https://jitpack.io</url>
+  </repository>
+</repositories>
+
 <dependency>
-    <groupId>ru.testit</groupId>
+    <groupId>com.github.testit-tms.adapters-java</groupId>
     <artifactId>testit-adapter-jbehave</artifactId>
-    <version>2.3.4</version>
+    <version>4.2.2-TMS-6.0</version>
     <scope>compile</scope>
 </dependency>
 ```
 
-#### Gradle Users
+#### Gradle users
 
-Add this dependency to your project build file:
+Add the JitPack repository and dependency to your project build file:
 
 ```groovy
-implementation "ru.testit:testit-adapter-jbehave:2.3.4"
-```
+repositories {
+    mavenCentral()
+    maven { url 'https://jitpack.io' }
+}
 
+implementation "com.github.testit-tms.adapters-java:testit-adapter-jbehave:4.2.2-TMS-6.0"
+```
 ## Usage
 
 #### Maven Users
@@ -38,9 +52,15 @@ implementation "ru.testit:testit-adapter-jbehave:2.3.4"
         <maven.compiler.source>8</maven.compiler.source>
         <maven.compiler.target>8</maven.compiler.target>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <adapter.version>2.3.4</adapter.version>
+        <adapter.version>4.2.2-TMS-6.0</adapter.version>
         <jbehave.version>4.8.3</jbehave.version>
     </properties>
+    <repositories>
+        <repository>
+            <id>jitpack.io</id>
+            <url>https://jitpack.io</url>
+        </repository>
+    </repositories>
     <dependencies>
         <dependency>
             <groupId>org.testng</groupId>
@@ -48,12 +68,12 @@ implementation "ru.testit:testit-adapter-jbehave:2.3.4"
             <version>7.5</version>
         </dependency>
         <dependency>
-            <groupId>ru.testit</groupId>
+            <groupId>com.github.testit-tms.adapters-java</groupId>
             <artifactId>testit-java-commons</artifactId>
             <version>${adapter.version}</version>
         </dependency>
         <dependency>
-            <groupId>ru.testit</groupId>
+            <groupId>com.github.testit-tms.adapters-java</groupId>
             <artifactId>testit-adapter-jbehave</artifactId>
             <version>${adapter.version}</version>
         </dependency>
@@ -75,9 +95,15 @@ implementation "ru.testit:testit-adapter-jbehave:2.3.4"
         <maven.compiler.source>8</maven.compiler.source>
         <maven.compiler.target>8</maven.compiler.target>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <adapter.version>2.3.4</adapter.version>
+        <adapter.version>4.2.2-TMS-6.0</adapter.version>
         <jbehave.version>4.8.3</jbehave.version>
     </properties>
+    <repositories>
+        <repository>
+            <id>jitpack.io</id>
+            <url>https://jitpack.io</url>
+        </repository>
+    </repositories>
     <dependencies>
         <dependency>
             <groupId>org.junit.jupiter</groupId>
@@ -90,12 +116,12 @@ implementation "ru.testit:testit-adapter-jbehave:2.3.4"
             <version>5.8.1</version>
         </dependency>
         <dependency>
-            <groupId>ru.testit</groupId>
+            <groupId>com.github.testit-tms.adapters-java</groupId>
             <artifactId>testit-java-commons</artifactId>
             <version>${adapter.version}</version>
         </dependency>
         <dependency>
-            <groupId>ru.testit</groupId>
+            <groupId>com.github.testit-tms.adapters-java</groupId>
             <artifactId>testit-adapter-jbehave</artifactId>
             <version>${adapter.version}</version>
         </dependency>
@@ -117,9 +143,15 @@ implementation "ru.testit:testit-adapter-jbehave:2.3.4"
         <maven.compiler.source>8</maven.compiler.source>
         <maven.compiler.target>8</maven.compiler.target>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <adapter.version>2.3.4</adapter.version>
+        <adapter.version>4.2.2-TMS-6.0</adapter.version>
         <jbehave.version>4.8.3</jbehave.version>
     </properties>
+    <repositories>
+        <repository>
+            <id>jitpack.io</id>
+            <url>https://jitpack.io</url>
+        </repository>
+    </repositories>
     <dependencies>
         <dependency>
             <groupId>junit</groupId>
@@ -132,12 +164,12 @@ implementation "ru.testit:testit-adapter-jbehave:2.3.4"
             <version>1.6.3</version>
         </dependency>
         <dependency>
-            <groupId>ru.testit</groupId>
+            <groupId>com.github.testit-tms.adapters-java</groupId>
             <artifactId>testit-java-commons</artifactId>
             <version>${adapter.version}</version>
         </dependency>
         <dependency>
-            <groupId>ru.testit</groupId>
+            <groupId>com.github.testit-tms.adapters-java</groupId>
             <artifactId>testit-adapter-jbehave</artifactId>
             <version>${adapter.version}</version>
         </dependency>
@@ -167,14 +199,15 @@ version "1.0-SNAPSHOT"
 repositories {
     mavenCentral()
     mavenLocal()
+    maven { url 'https://jitpack.io' }
 }
 
 def jbehaveVersion = "4.8.3"
 def aspectjVersion = "1.9.22"
 
 dependencies {
-    testImplementation "ru.testit:testit-adapter-jbehave:2.3.4"
-    testImplementation "ru.testit:testit-java-commons:2.3.4"
+    testImplementation "com.github.testit-tms.adapters-java:testit-adapter-jbehave:4.2.2-TMS-6.0"
+    testImplementation "com.github.testit-tms.adapters-java:testit-java-commons:4.2.2-TMS-6.0"
     testImplementation "org.testng:testng:7.5"
     testImplementation("org.jbehave:jbehave-core:$jbehaveVersion")
     testImplementation("org.aspectj:aspectjrt:$aspectjVersion")
@@ -202,14 +235,15 @@ version "1.0-SNAPSHOT"
 repositories {
     mavenCentral()
     mavenLocal()
+    maven { url 'https://jitpack.io' }
 }
 
 def jbehaveVersion = "4.8.3"
 def aspectjVersion = "1.9.22"
 
 dependencies {
-    testImplementation "ru.testit:testit-adapter-jbehave:2.3.4"
-    testImplementation "ru.testit:testit-java-commons:2.3.4"
+    testImplementation "com.github.testit-tms.adapters-java:testit-adapter-jbehave:4.2.2-TMS-6.0"
+    testImplementation "com.github.testit-tms.adapters-java:testit-java-commons:4.2.2-TMS-6.0"
     testImplementation("org.jbehave:jbehave-core:$jbehaveVersion")
     testImplementation("org.aspectj:aspectjrt:$aspectjVersion")
     testImplementation "org.junit.jupiter:junit-jupiter-api:5.8.2"
@@ -238,14 +272,15 @@ version "1.0-SNAPSHOT"
 repositories {
     mavenCentral()
     mavenLocal()
+    maven { url 'https://jitpack.io' }
 }
 
 def jbehaveVersion = "4.8.3"
 def aspectjVersion = "1.9.22"
 
 dependencies {
-    testImplementation "ru.testit:testit-adapter-jbehave:2.3.4"
-    testImplementation "ru.testit:testit-java-commons:2.3.4"
+    testImplementation "com.github.testit-tms.adapters-java:testit-adapter-jbehave:4.2.2-TMS-6.0"
+    testImplementation "com.github.testit-tms.adapters-java:testit-java-commons:4.2.2-TMS-6.0"
     testImplementation("org.jbehave:jbehave-core:$jbehaveVersion")
     testImplementation("org.aspectj:aspectjrt:$aspectjVersion")
     testImplementation "junit:junit:4.12"
