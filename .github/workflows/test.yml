@@ -152,6 +152,8 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: testit-tms/java-examples
+          ref: feat/TMS-38946
+          token: ${{ env.GITHUB_PAT }}
           path: java-examples
       - name: Show validator/examples SHAs
         run: |
@@ -217,7 +219,18 @@ jobs:
           fi
           export TMS_CI_PROJECT_NAME="${PROJECT_NAME}"
           unset TMS_PROJECT_ID || true
-          dotnet test --configuration Debug --no-build --filter "FullyQualifiedName~EnsureCiProjectTests" --logger:"console;verbosity=detailed" api-validator-dotnet
+          for attempt in 1 2 3; do
+            if dotnet test --configuration Debug --no-build --filter "FullyQualifiedName~EnsureCiProjectTests" --logger:"console;verbosity=detailed" api-validator-dotnet; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo "EnsureCiProject failed after 3 attempts" >&2
+              exit 1
+            fi
+            sleep_secs=$((attempt * 15))
+            echo "EnsureCiProject failed (attempt $attempt); retrying in ${sleep_secs}s..."
+            sleep "$sleep_secs"
+          done
 
       - name: Clear Project AutoTests
         env:
