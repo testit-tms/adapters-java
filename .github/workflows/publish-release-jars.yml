@@ -1,0 +1,19 @@
+name: Publish release JARs
+
+on:
+  push:
+    tags:
+      - '*'
+
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to attach JARs for'
+        required: true
+
+jobs:
+  publish-jars:
+    uses: ./.github/workflows/release-jars-common.yml
+    with:
+      version_source: ${{ github.event_name == 'push' && 'tag' || 'input' }}
+      manual_version: ${{ github.event.inputs.version || '' }}
