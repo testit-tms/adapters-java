@@ -75,61 +75,61 @@ jobs:
       matrix:
         include:
           - project_name: gradle-junit4
-            wi_rewrite_files: ""
+            wi_rewrite_files: java-examples/gradle-junit4/src/test/java/examples/AnnotationTests.java
           - project_name: gradle-junit5
-            wi_rewrite_files: ""
+            wi_rewrite_files: java-examples/gradle-junit5/src/test/java/examples/AnnotationTests.java
           - project_name: gradle-junit6
             java_version: 17
-            wi_rewrite_files: ""
+            wi_rewrite_files: java-examples/gradle-junit6/src/test/java/examples/AnnotationTests.java
           - project_name: gradle-testng
-            wi_rewrite_files: ""
+            wi_rewrite_files: java-examples/gradle-testng/src/test/java/examples/AnnotationTests.java
 
           - project_name: jbehave-gradle-junit5
-            wi_rewrite_files: ""
+            wi_rewrite_files: java-examples/jbehave-gradle-junit5/src/test/resources/stories/annotations-tests.story
           - project_name: jbehave-gradle-junit4
-            wi_rewrite_files: ""
+            wi_rewrite_files: java-examples/jbehave-gradle-junit4/src/test/resources/stories/annotations-tests.story
           - project_name: jbehave-gradle-testng
-            wi_rewrite_files: ""
+            wi_rewrite_files: java-examples/jbehave-gradle-testng/src/test/resources/stories/annotations-tests.story
 
           - project_name: cucumber7-gradle-testng
-            wi_rewrite_files: ""
+            wi_rewrite_files: java-examples/cucumber7-gradle-testng/src/test/resources/features/annotations-tests.feature
           - project_name: cucumber7-gradle-junit4
-            wi_rewrite_files: ""
+            wi_rewrite_files: java-examples/cucumber7-gradle-junit4/src/test/resources/features/annotations-tests.feature
           - project_name: cucumber7-gradle-junit5
-            wi_rewrite_files: ""
+            wi_rewrite_files: java-examples/cucumber7-gradle-junit5/src/test/resources/examples/annotations-tests.feature
 
           - project_name: cucumber8-gradle-testng
             java_version: 17
-            wi_rewrite_files: ""
+            wi_rewrite_files: java-examples/cucumber8-gradle-testng/src/test/resources/features/annotations-tests.feature
           - project_name: cucumber8-gradle-junit4
             java_version: 17
-            wi_rewrite_files: ""
+            wi_rewrite_files: java-examples/cucumber8-gradle-junit4/src/test/resources/features/annotations-tests.feature
           - project_name: cucumber8-gradle-junit5
             java_version: 17
-            wi_rewrite_files: ""
+            wi_rewrite_files: java-examples/cucumber8-gradle-junit5/src/test/resources/examples/annotations-tests.feature
 
           - project_name: cucumber6-gradle-junit5
-            wi_rewrite_files: ""
+            wi_rewrite_files: java-examples/cucumber6-gradle-junit5/src/test/resources/examples/annotations-tests.feature
           - project_name: cucumber6-gradle-junit4
-            wi_rewrite_files: ""
+            wi_rewrite_files: java-examples/cucumber6-gradle-junit4/src/test/resources/features/annotations-tests.feature
           - project_name: cucumber6-gradle-testng
-            wi_rewrite_files: ""
+            wi_rewrite_files: java-examples/cucumber6-gradle-testng/src/test/resources/features/annotations-tests.feature
 
           - project_name: cucumber5-gradle-junit4
-            wi_rewrite_files: ""
+            wi_rewrite_files: java-examples/cucumber5-gradle-junit4/src/test/resources/features/annotations-tests.feature
           - project_name: cucumber5-gradle-junit5
-            wi_rewrite_files: ""
+            wi_rewrite_files: java-examples/cucumber5-gradle-junit5/src/test/resources/examples/annotations-tests.feature
           - project_name: cucumber5-gradle-testng
-            wi_rewrite_files: ""
+            wi_rewrite_files: java-examples/cucumber5-gradle-testng/src/test/resources/features/annotations-tests.feature
 
           - project_name: cucumber4-gradle-junit4
-            wi_rewrite_files: ""
+            wi_rewrite_files: java-examples/cucumber4-gradle-junit4/src/test/resources/features/annotations-tests.feature
           - project_name: cucumber4-gradle-testng
-            wi_rewrite_files: ""
+            wi_rewrite_files: java-examples/cucumber4-gradle-testng/src/test/resources/features/annotations-tests.feature
 
           - project_name: selenide-gradle-junit5
             needs_chrome: true
-            wi_rewrite_files: ""
+            wi_rewrite_files: java-examples/selenide-gradle-junit5/src/test/java/ru/testit/samples/ExampleTests.java
           - project_name: serenity2-gradle-junit4
             wi_rewrite_files: ""
           - project_name: serenity3-gradle-junit4
@@ -276,7 +276,7 @@ jobs:
 
           sleep 1
 
-          # SS may already exit after Work X ("no active workers") вЂ” Connection refused is success, not a failure.
+          # SS may already exit after Work X ("no active workers") РІР‚вЂќ Connection refused is success, not a failure.
           if curl -sf --connect-timeout 2 --max-time 3 http://127.0.0.1:49152/health >/dev/null; then
             curl -sf --max-time 300 \
               "http://127.0.0.1:49152/wait-completion?testRunId=${{ env.TMS_TEST_RUN_ID }}" \
@@ -284,7 +284,7 @@ jobs:
               || echo "wait-completion: sync-storage closed during wait"
           else
             if grep -q "Work X completed successfully" service.log 2>/dev/null; then
-              echo "sync-storage already stopped вЂ” Work X marker found in service.log"
+              echo "sync-storage already stopped РІР‚вЂќ Work X marker found in service.log"
             else
               echo "WARNING: sync-storage stopped without Work X success marker"
             fi
@@ -355,7 +355,7 @@ jobs:
               || echo "wait-completion: sync-storage closed during wait"
           else
             if grep -q "Work X completed successfully" service.log 2>/dev/null; then
-              echo "sync-storage already stopped вЂ” Work X marker found in service.log"
+              echo "sync-storage already stopped РІР‚вЂќ Work X marker found in service.log"
             else
               echo "WARNING: sync-storage stopped without Work X success marker"
             fi
@@ -397,7 +397,7 @@ jobs:
           -DtmsAdapterMode=2 \
           -DtmsCertValidation=${{ env.TMS_CERT_VALIDATION }} || true # ignore error code
 
-          # Mode 2 creates its own test run вЂ” do not wait on the previous realtime TMS_TEST_RUN_ID.
+          # Mode 2 creates its own test run РІР‚вЂќ do not wait on the previous realtime TMS_TEST_RUN_ID.
           if curl -sf --connect-timeout 2 --max-time 3 http://127.0.0.1:49152/health >/dev/null; then
             curl -sf --max-time 300 \
               "http://127.0.0.1:49152/wait-completion" \
@@ -405,7 +405,7 @@ jobs:
               || echo "wait-completion: sync-storage closed during wait"
           else
             if grep -q "Work X completed successfully" service.log 2>/dev/null; then
-              echo "sync-storage already stopped вЂ” Work X marker found in service.log"
+              echo "sync-storage already stopped РІР‚вЂќ Work X marker found in service.log"
             else
               echo "WARNING: sync-storage stopped without Work X success marker"
             fi
@@ -469,7 +469,7 @@ jobs:
             echo "gradle resolve failed (attempt $attempt); retrying in ${sleep_secs}s..."
             sleep "$sleep_secs"
           done
-          # Full suite вЂ” adapter keeps only tests present in the filled run
+          # Full suite РІР‚вЂќ adapter keeps only tests present in the filled run
           ./gradlew test --no-daemon ${SELENIDE_OPTS:-} -DtmsUrl=${{ env.TMS_URL }} -DtmsPrivateToken=${{ env.TMS_PRIVATE_TOKEN }} \
           -DtmsProjectId=${{ env.TMS_PROJECT_ID }} -DtmsConfigurationId=${{ env.TMS_CONFIGURATION_ID }} \
           -DtmsAdapterMode=0 -DtmsTestRunId=${{ env.TMS_TEST_RUN_ID }} \
@@ -483,7 +483,7 @@ jobs:
               || echo "wait-completion: sync-storage closed during wait"
           else
             if grep -q "Work X completed successfully" service.log 2>/dev/null; then
-              echo "sync-storage already stopped вЂ” Work X marker found in service.log"
+              echo "sync-storage already stopped РІР‚вЂќ Work X marker found in service.log"
             else
               echo "WARNING: sync-storage stopped without Work X success marker"
             fi
@@ -495,7 +495,7 @@ jobs:
           export TMS_EXPECTED_EXTERNAL_IDS_FILE="${GITHUB_WORKSPACE}/${{ env.SUBSET_IDS_FILE }}"
           dotnet test --configuration Debug --no-build --filter "FullyQualifiedName!~ClearProjectAutoTests&FullyQualifiedName!~EnsureCi&FullyQualifiedName!~CleanupCi&FullyQualifiedName!~DeleteCi" --logger:"console;verbosity=detailed" api-validator-dotnet
 
-      # --- autotests_filter + mode 1 (skip jbehave вЂ” no FilterFactory) ---
+      # --- autotests_filter + mode 1 (skip jbehave РІР‚вЂќ no FilterFactory) ---
       - name: Create filled TestRun Filter
         if: ${{ !startsWith(matrix.project_name, 'jbehave') }}
         run: |
@@ -595,7 +595,7 @@ jobs:
               || echo "wait-completion: sync-storage closed during wait"
           else
             if grep -q "Work X completed successfully" service.log 2>/dev/null; then
-              echo "sync-storage already stopped вЂ” Work X marker found in service.log"
+              echo "sync-storage already stopped РІР‚вЂќ Work X marker found in service.log"
             else
               echo "WARNING: sync-storage stopped without Work X success marker"
             fi
