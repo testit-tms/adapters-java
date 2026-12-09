@@ -1,0 +1,40 @@
+name: Cleanup CI TMS projects
+run-name: "cleanup CI projects PR #${{ github.event.pull_request.number }}"
+on:
+  pull_request:
+    types: [closed]
+
+concurrency:
+  group: e2e-${{ github.repository }}-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+env:
+  DOTNET_VERSION: 8
+  TMS_PRIVATE_TOKEN: ${{ secrets.TESTIT_PRIVATE_TOKEN }}
+  TMS_URL: ${{ secrets.TESTIT_URL }}
+  GITHUB_PAT: ${{ secrets.SERVICE_ACCOUNT_TOKEN }}
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout api-validator-dotnet
+        uses: actions/checkout@v6
+        with:
+          repository: testit-tms/api-validator-dotnet
+          token: ${{ env.GITHUB_PAT }}
+          path: api-validator-dotnet
+      - name: Setup dotnet
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+      - name: Delete CI projects for this PR
+        env:
+          TMS_TEST_RUN_ID: skip
+          TMS_PROJECT_ID: skip
+        run: |
+          dotnet build --configuration Debug --property WarningLevel=0 api-validator-dotnet
+          REPO_SLUG="${GITHUB_REPOSITORY##*/}"
+          export TMS_CI_NAME_PREFIX="ci-${REPO_SLUG}-"
+          export TMS_CI_NAME_SUFFIX="-pr-${{ github.event.pull_request.number }}"
+          dotnet test --configuration Debug --no-build --filter "FullyQualifiedName~CleanupCiProjectsMatchingTests" --logger:"console;verbosity=detailed" api-validator-dotnet

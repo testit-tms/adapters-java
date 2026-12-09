@@ -39,8 +39,14 @@ env:
   TMS_ADAPTER_MODE: 1
   TMS_CERT_VALIDATION: false
   TMS_PRIVATE_TOKEN: ${{ secrets.TESTIT_PRIVATE_TOKEN }}
+  TMS_TOKEN: ${{ secrets.TESTIT_PRIVATE_TOKEN }}
   TMS_URL: ${{ secrets.TESTIT_URL }}
   TMS_IMPORT_REALTIME: false
+
+concurrency:
+  group: e2e-${{ github.repository }}-pr-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: false
+
 jobs:
   # should control launch of everything else depending on this step
   check-label:
@@ -69,93 +75,68 @@ jobs:
       matrix:
         include:
           - project_name: gradle-junit4
-            configuration_id: GRADLE_JUNIT4_CONFIGURATION_ID
-            project_id: GRADLE_JUNIT4_PROJECT_ID
+            wi_rewrite_files: ""
           - project_name: gradle-junit5
-            configuration_id: GRADLE_JUNIT5_CONFIGURATION_ID
-            project_id: GRADLE_JUNIT5_PROJECT_ID
+            wi_rewrite_files: ""
           - project_name: gradle-junit6
-            configuration_id: GRADLE_JUNIT6_CONFIGURATION_ID
-            project_id: GRADLE_JUNIT6_PROJECT_ID
             java_version: 17
+            wi_rewrite_files: ""
           - project_name: gradle-testng
-            configuration_id: GRADLE_TESTNG_CONFIGURATION_ID
-            project_id: GRADLE_TESTNG_PROJECT_ID
+            wi_rewrite_files: ""
 
           - project_name: jbehave-gradle-junit5
-            configuration_id: JBEHAVE_GRADLE_JUNIT5_CONFIGURATION_ID
-            project_id: JBEHAVE_GRADLE_JUNIT5_PROJECT_ID
+            wi_rewrite_files: ""
           - project_name: jbehave-gradle-junit4
-            configuration_id: JBEHAVE_GRADLE_JUNIT4_CONFIGURATION_ID
-            project_id: JBEHAVE_GRADLE_JUNIT4_PROJECT_ID
+            wi_rewrite_files: ""
           - project_name: jbehave-gradle-testng
-            configuration_id: JBEHAVE_GRADLE_TESTNG_CONFIGURATION_ID
-            project_id: JBEHAVE_GRADLE_TESTNG_PROJECT_ID
+            wi_rewrite_files: ""
 
           - project_name: cucumber7-gradle-testng
-            configuration_id: CUCUMBER7_GRADLE_TESTNG_CONFIGURATION_ID
-            project_id: CUCUMBER7_GRADLE_TESTNG_PROJECT_ID
+            wi_rewrite_files: ""
           - project_name: cucumber7-gradle-junit4
-            configuration_id: CUCUMBER7_GRADLE_JUNIT4_CONFIGURATION_ID
-            project_id: CUCUMBER7_GRADLE_JUNIT4_PROJECT_ID
+            wi_rewrite_files: ""
           - project_name: cucumber7-gradle-junit5
-            configuration_id: CUCUMBER7_GRADLE_JUNIT5_CONFIGURATION_ID
-            project_id: CUCUMBER7_GRADLE_JUNIT5_PROJECT_ID
+            wi_rewrite_files: ""
 
           - project_name: cucumber8-gradle-testng
-            configuration_id: CUCUMBER8_GRADLE_TESTNG_CONFIGURATION_ID
-            project_id: CUCUMBER8_GRADLE_TESTNG_PROJECT_ID
             java_version: 17
+            wi_rewrite_files: ""
           - project_name: cucumber8-gradle-junit4
-            configuration_id: CUCUMBER8_GRADLE_JUNIT4_CONFIGURATION_ID
-            project_id: CUCUMBER8_GRADLE_JUNIT4_PROJECT_ID
             java_version: 17
+            wi_rewrite_files: ""
           - project_name: cucumber8-gradle-junit5
-            configuration_id: CUCUMBER8_GRADLE_JUNIT5_CONFIGURATION_ID
-            project_id: CUCUMBER8_GRADLE_JUNIT5_PROJECT_ID
             java_version: 17
+            wi_rewrite_files: ""
 
           - project_name: cucumber6-gradle-junit5
-            configuration_id: CUCUMBER6_GRADLE_JUNIT5_CONFIGURATION_ID
-            project_id: CUCUMBER6_GRADLE_JUNIT5_PROJECT_ID
+            wi_rewrite_files: ""
           - project_name: cucumber6-gradle-junit4
-            configuration_id: CUCUMBER6_GRADLE_JUNIT4_CONFIGURATION_ID
-            project_id: CUCUMBER6_GRADLE_JUNIT4_PROJECT_ID
+            wi_rewrite_files: ""
           - project_name: cucumber6-gradle-testng
-            configuration_id: CUCUMBER6_GRADLE_TESTNG_CONFIGURATION_ID
-            project_id: CUCUMBER6_GRADLE_TESTNG_PROJECT_ID
+            wi_rewrite_files: ""
 
           - project_name: cucumber5-gradle-junit4
-            configuration_id: CUCUMBER5_GRADLE_JUNIT4_CONFIGURATION_ID
-            project_id: CUCUMBER5_GRADLE_JUNIT4_PROJECT_ID
+            wi_rewrite_files: ""
           - project_name: cucumber5-gradle-junit5
-            configuration_id: CUCUMBER5_GRADLE_JUNIT5_CONFIGURATION_ID
-            project_id: CUCUMBER5_GRADLE_JUNIT5_PROJECT_ID
+            wi_rewrite_files: ""
           - project_name: cucumber5-gradle-testng
-            configuration_id: CUCUMBER5_GRADLE_TESTNG_CONFIGURATION_ID
-            project_id: CUCUMBER5_GRADLE_TESTNG_PROJECT_ID
+            wi_rewrite_files: ""
 
           - project_name: cucumber4-gradle-junit4
-            configuration_id: CUCUMBER4_GRADLE_JUNIT4_CONFIGURATION_ID
-            project_id: CUCUMBER4_GRADLE_JUNIT4_PROJECT_ID
+            wi_rewrite_files: ""
           - project_name: cucumber4-gradle-testng
-            configuration_id: CUCUMBER4_GRADLE_TESTNG_CONFIGURATION_ID
-            project_id: CUCUMBER4_GRADLE_TESTNG_PROJECT_ID
+            wi_rewrite_files: ""
 
           - project_name: selenide-gradle-junit5
-            configuration_id: SELENIDE_GRADLE_JUNIT5_CONFIGURATION_ID
-            project_id: SELENIDE_GRADLE_JUNIT5_PROJECT_ID
             needs_chrome: true
+            wi_rewrite_files: ""
           - project_name: serenity2-gradle-junit4
-            configuration_id: SERENITY2_GRADLE_JUNIT4_CONFIGURATION_ID
-            project_id: SERENITY2_GRADLE_JUNIT4_PROJECT_ID
+            wi_rewrite_files: ""
           - project_name: serenity3-gradle-junit4
-            configuration_id: SERENITY3_GRADLE_JUNIT4_CONFIGURATION_ID
-            project_id: SERENITY3_GRADLE_JUNIT4_PROJECT_ID
+            wi_rewrite_files: ""
     env:
-      TMS_CONFIGURATION_ID: ${{ secrets[matrix.configuration_id] }}
-      TMS_PROJECT_ID: ${{ secrets[matrix.project_id] }}
       TMS_TEST_RUN_NAME: ${{ matrix.project_name }} TestRun
+      TMS_EXPECTED_DIR: ${{ matrix.project_name }}
       SUBSET_IDS_FILE: api-validator-dotnet/ci/mode0/${{ matrix.project_name }}/external-ids.txt
     steps:
       - name: Checkout adapters-java
@@ -220,7 +201,22 @@ jobs:
             sleep "$sleep_secs"
           done
           dotnet build --configuration Debug --property WarningLevel=0 api-validator-dotnet
-          pip install testit-cli
+          pip3 install testit-cli
+      - name: Ensure CI project and rewrite WI ids
+        env:
+          TMS_TEST_RUN_ID: skip
+          TMS_WI_REWRITE_FILES: ${{ matrix.wi_rewrite_files }}
+        run: |
+          REPO_SLUG="${GITHUB_REPOSITORY##*/}"
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            PROJECT_NAME="ci-${REPO_SLUG}-${{ matrix.project_name }}-run-${{ github.run_id }}"
+            echo "CI_DELETE_PROJECT_NAME=${PROJECT_NAME}" >> "$GITHUB_ENV"
+          else
+            PROJECT_NAME="ci-${REPO_SLUG}-${{ matrix.project_name }}-pr-${{ github.event.pull_request.number }}"
+          fi
+          export TMS_CI_PROJECT_NAME="${PROJECT_NAME}"
+          unset TMS_PROJECT_ID || true
+          dotnet test --configuration Debug --no-build --filter "FullyQualifiedName~EnsureCiProjectTests" --logger:"console;verbosity=detailed" api-validator-dotnet
 
       - name: Clear Project AutoTests
         env:
@@ -279,7 +275,7 @@ jobs:
 
           sleep 1
 
-          # SS may already exit after Work X ("no active workers") — Connection refused is success, not a failure.
+          # SS may already exit after Work X ("no active workers") вЂ” Connection refused is success, not a failure.
           if curl -sf --connect-timeout 2 --max-time 3 http://127.0.0.1:49152/health >/dev/null; then
             curl -sf --max-time 300 \
               "http://127.0.0.1:49152/wait-completion?testRunId=${{ env.TMS_TEST_RUN_ID }}" \
@@ -287,7 +283,7 @@ jobs:
               || echo "wait-completion: sync-storage closed during wait"
           else
             if grep -q "Work X completed successfully" service.log 2>/dev/null; then
-              echo "sync-storage already stopped — Work X marker found in service.log"
+              echo "sync-storage already stopped вЂ” Work X marker found in service.log"
             else
               echo "WARNING: sync-storage stopped without Work X success marker"
             fi
@@ -297,7 +293,7 @@ jobs:
           # cat /home/runner/work/adapters-java/adapters-java/java-examples/gradle-junit5/build/.caches/shutdown.log
       - name: Validate
         run: |
-          dotnet test --configuration Debug --no-build --filter "FullyQualifiedName!~ClearProjectAutoTests" --logger:"console;verbosity=detailed" api-validator-dotnet
+          dotnet test --configuration Debug --no-build --filter "FullyQualifiedName!~ClearProjectAutoTests&FullyQualifiedName!~EnsureCi&FullyQualifiedName!~CleanupCi&FullyQualifiedName!~DeleteCi" --logger:"console;verbosity=detailed" api-validator-dotnet
 
 
       - name: Create TestRun
@@ -358,7 +354,7 @@ jobs:
               || echo "wait-completion: sync-storage closed during wait"
           else
             if grep -q "Work X completed successfully" service.log 2>/dev/null; then
-              echo "sync-storage already stopped — Work X marker found in service.log"
+              echo "sync-storage already stopped вЂ” Work X marker found in service.log"
             else
               echo "WARNING: sync-storage stopped without Work X success marker"
             fi
@@ -368,7 +364,7 @@ jobs:
 
       - name: Validate importRealtime=true
         run: |
-          dotnet test --configuration Debug --no-build --filter "FullyQualifiedName!~ClearProjectAutoTests" --logger:"console;verbosity=detailed" api-validator-dotnet
+          dotnet test --configuration Debug --no-build --filter "FullyQualifiedName!~ClearProjectAutoTests&FullyQualifiedName!~EnsureCi&FullyQualifiedName!~CleanupCi&FullyQualifiedName!~DeleteCi" --logger:"console;verbosity=detailed" api-validator-dotnet
 
 
       - name: Test Adapter Mode 2
@@ -400,7 +396,7 @@ jobs:
           -DtmsAdapterMode=2 \
           -DtmsCertValidation=${{ env.TMS_CERT_VALIDATION }} || true # ignore error code
 
-          # Mode 2 creates its own test run — do not wait on the previous realtime TMS_TEST_RUN_ID.
+          # Mode 2 creates its own test run вЂ” do not wait on the previous realtime TMS_TEST_RUN_ID.
           if curl -sf --connect-timeout 2 --max-time 3 http://127.0.0.1:49152/health >/dev/null; then
             curl -sf --max-time 300 \
               "http://127.0.0.1:49152/wait-completion" \
@@ -408,7 +404,7 @@ jobs:
               || echo "wait-completion: sync-storage closed during wait"
           else
             if grep -q "Work X completed successfully" service.log 2>/dev/null; then
-              echo "sync-storage already stopped — Work X marker found in service.log"
+              echo "sync-storage already stopped вЂ” Work X marker found in service.log"
             else
               echo "WARNING: sync-storage stopped without Work X success marker"
             fi
@@ -417,12 +413,12 @@ jobs:
       - name: Validate Again
         run: |
           export TMS_TEST_RUN_ID=skip
-          dotnet test --configuration Debug --no-build --filter "FullyQualifiedName!~ClearProjectAutoTests" --logger:"console;verbosity=detailed" api-validator-dotnet
+          dotnet test --configuration Debug --no-build --filter "FullyQualifiedName!~ClearProjectAutoTests&FullyQualifiedName!~EnsureCi&FullyQualifiedName!~CleanupCi&FullyQualifiedName!~DeleteCi" --logger:"console;verbosity=detailed" api-validator-dotnet
 
       # --- Mode 0: full suite, adapter filters by filled test run ---
       - name: Create filled TestRun Mode 0
         run: |
-          pip install testit-cli
+          
           mkdir -p tmp
           testit testrun create launch \
             --url "${{ env.TMS_URL }}" \
@@ -472,7 +468,7 @@ jobs:
             echo "gradle resolve failed (attempt $attempt); retrying in ${sleep_secs}s..."
             sleep "$sleep_secs"
           done
-          # Full suite — adapter keeps only tests present in the filled run
+          # Full suite вЂ” adapter keeps only tests present in the filled run
           ./gradlew test --no-daemon ${SELENIDE_OPTS:-} -DtmsUrl=${{ env.TMS_URL }} -DtmsPrivateToken=${{ env.TMS_PRIVATE_TOKEN }} \
           -DtmsProjectId=${{ env.TMS_PROJECT_ID }} -DtmsConfigurationId=${{ env.TMS_CONFIGURATION_ID }} \
           -DtmsAdapterMode=0 -DtmsTestRunId=${{ env.TMS_TEST_RUN_ID }} \
@@ -486,7 +482,7 @@ jobs:
               || echo "wait-completion: sync-storage closed during wait"
           else
             if grep -q "Work X completed successfully" service.log 2>/dev/null; then
-              echo "sync-storage already stopped — Work X marker found in service.log"
+              echo "sync-storage already stopped вЂ” Work X marker found in service.log"
             else
               echo "WARNING: sync-storage stopped without Work X success marker"
             fi
@@ -496,13 +492,13 @@ jobs:
       - name: Validate Mode 0
         run: |
           export TMS_EXPECTED_EXTERNAL_IDS_FILE="${GITHUB_WORKSPACE}/${{ env.SUBSET_IDS_FILE }}"
-          dotnet test --configuration Debug --no-build --filter "FullyQualifiedName!~ClearProjectAutoTests" --logger:"console;verbosity=detailed" api-validator-dotnet
+          dotnet test --configuration Debug --no-build --filter "FullyQualifiedName!~ClearProjectAutoTests&FullyQualifiedName!~EnsureCi&FullyQualifiedName!~CleanupCi&FullyQualifiedName!~DeleteCi" --logger:"console;verbosity=detailed" api-validator-dotnet
 
-      # --- autotests_filter + mode 1 (skip jbehave — no FilterFactory) ---
+      # --- autotests_filter + mode 1 (skip jbehave вЂ” no FilterFactory) ---
       - name: Create filled TestRun Filter
         if: ${{ !startsWith(matrix.project_name, 'jbehave') }}
         run: |
-          pip install testit-cli
+          
           mkdir -p tmp
           PN="${{ matrix.project_name }}"
           case "$PN" in
@@ -598,7 +594,7 @@ jobs:
               || echo "wait-completion: sync-storage closed during wait"
           else
             if grep -q "Work X completed successfully" service.log 2>/dev/null; then
-              echo "sync-storage already stopped — Work X marker found in service.log"
+              echo "sync-storage already stopped вЂ” Work X marker found in service.log"
             else
               echo "WARNING: sync-storage stopped without Work X success marker"
             fi
@@ -609,4 +605,13 @@ jobs:
         if: ${{ !startsWith(matrix.project_name, 'jbehave') }}
         run: |
           export TMS_EXPECTED_EXTERNAL_IDS_FILE="${GITHUB_WORKSPACE}/${{ env.SUBSET_IDS_FILE }}"
-          dotnet test --configuration Debug --no-build --filter "FullyQualifiedName!~ClearProjectAutoTests" --logger:"console;verbosity=detailed" api-validator-dotnet
+          dotnet test --configuration Debug --no-build --filter "FullyQualifiedName!~ClearProjectAutoTests&FullyQualifiedName!~EnsureCi&FullyQualifiedName!~CleanupCi&FullyQualifiedName!~DeleteCi" --logger:"console;verbosity=detailed" api-validator-dotnet
+
+      - name: Delete workflow_dispatch CI project
+        if: always() && github.event_name == 'workflow_dispatch' && env.CI_DELETE_PROJECT_NAME != ''
+        env:
+          TMS_TEST_RUN_ID: skip
+          TMS_PROJECT_ID: skip
+          TMS_CI_PROJECT_NAME: ${{ env.CI_DELETE_PROJECT_NAME }}
+        run: |
+          dotnet test --configuration Debug --no-build --filter "FullyQualifiedName~DeleteCiProjectByNameTests" --logger:"console;verbosity=detailed" api-validator-dotnet
