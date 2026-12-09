@@ -165,15 +165,7 @@ jobs:
         with:
           repository: testit-tms/api-validator-dotnet
           token: ${{ env.GITHUB_PAT }}
-          ref: feat/TMS-38946   # temporary; drop after merge to main
           path: api-validator-dotnet
-      - name: Checkout testit-cli
-        uses: actions/checkout@v4
-        with:
-          repository: testit-tms/testit-cli
-          token: ${{ env.GITHUB_PAT }}
-          ref: fix/autotests-filter-project-scope   # temporary; drop after merge/PyPI
-          path: testit-cli
       - name: Checkout java-examples
         uses: actions/checkout@v4
         with:
@@ -229,7 +221,7 @@ jobs:
             sleep "$sleep_secs"
           done
           dotnet build --configuration Debug --property WarningLevel=0 api-validator-dotnet
-          pip install ./testit-cli
+          pip install testit-cli
 
       - name: Clear Project AutoTests
         env:
@@ -431,7 +423,7 @@ jobs:
       # --- Mode 0: full suite, adapter filters by filled test run ---
       - name: Create filled TestRun Mode 0
         run: |
-          pip install ./testit-cli
+          pip install testit-cli
           mkdir -p tmp
           testit testrun create launch \
             --url "${{ env.TMS_URL }}" \
@@ -511,7 +503,7 @@ jobs:
       - name: Create filled TestRun Filter
         if: ${{ !startsWith(matrix.project_name, 'jbehave') }}
         run: |
-          pip install ./testit-cli
+          pip install testit-cli
           mkdir -p tmp
           PN="${{ matrix.project_name }}"
           case "$PN" in
