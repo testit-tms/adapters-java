@@ -390,6 +390,10 @@ public class AdapterManager {
         supportFacade.addParameters(parameters);
     }
 
+    public void addProperties(Map<String, String> properties) {
+        supportFacade.addProperties(properties);
+    }
+
     public void addTitle(String title) {
         supportFacade.addTitle(title);
     }

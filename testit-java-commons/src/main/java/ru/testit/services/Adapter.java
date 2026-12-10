@@ -148,6 +148,17 @@ public final class Adapter {
         addParameters(parameters);
     }
 
+    public static void addProperties(Map<String, String> properties) {
+        getAdapterManager().addProperties(properties);
+    }
+
+    public static void addProperty(String key, String value) {
+        Map<String, String> properties = new HashMap<>();
+        properties.put(key, value);
+
+        addProperties(properties);
+    }
+
     public static void addTitle(String title) {
         getAdapterManager().addTitle(title);
     }

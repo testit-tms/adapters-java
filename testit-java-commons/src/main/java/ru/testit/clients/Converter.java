@@ -119,6 +119,7 @@ public class Converter {
         model.attachments(convertAttachments(result.getAttachments()));
         model.setMessage(result.getMessage());
         model.setParameters(result.getParameters());
+        model.setProperties(result.getProperties());
         //model.setOutcome(AvailableTestResultOutcome.fromValue(result.getItemStatus().value()));
 
         Throwable throwable = result.getThrowable();
