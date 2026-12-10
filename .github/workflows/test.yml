@@ -64,11 +64,51 @@ jobs:
             echo "should_run=false" >> $GITHUB_OUTPUT
           fi
 
-  test-gradle:
+  # One publish for the whole matrix — avoids N parallel publishToMavenLocal hits on Maven Central (429).
+  publish-adapters:
     needs: check-label
+    if: needs.check-label.outputs.should_run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout adapters-java
+        uses: actions/checkout@v4
+      - name: Setup java
+        uses: actions/setup-java@v6
+        with:
+          distribution: ${{ env.JAVA_DISTRIBUTION }}
+          java-package: jdk
+          # Modules like junit6/cucumber8 need 17; local m2 is bytecode-compatible for older example JDKs.
+          java-version: "17"
+          cache: gradle
+      - name: Publish adapters to Maven Local
+        run: |
+          for attempt in 1 2 3; do
+            if ./gradlew --no-daemon -DdisableSign=true publishToMavenLocal; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo "publishToMavenLocal failed after 3 attempts" >&2
+              exit 1
+            fi
+            sleep_secs=$((attempt * 20 + RANDOM % 30))
+            echo "publishToMavenLocal failed (attempt $attempt); retrying in ${sleep_secs}s..."
+            sleep "$sleep_secs"
+          done
+      - name: Upload Maven Local testit artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: m2-testit
+          path: /home/runner/.m2/repository/ru/testit
+          if-no-files-found: error
+          retention-days: 1
+
+  test-gradle:
+    needs: [check-label, publish-adapters]
     if: needs.check-label.outputs.should_run == 'true'
     name: ${{ matrix.project_name }}
     runs-on: ubuntu-latest
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       max-parallel: 8
@@ -187,20 +227,13 @@ jobs:
           echo "SELENIDE_CHROME_BASE=${CHROME_BASE}" >> $GITHUB_ENV
           echo "SELENIDE_OPTS=-Dselenide.headless=true -Dchromeoptions.args=${CHROME_ARGS},--user-data-dir=${CHROME_BASE}-run1" >> $GITHUB_ENV
           echo "SELENIDE_OPTS_MODE2=-Dselenide.headless=true -Dchromeoptions.args=${CHROME_ARGS},--user-data-dir=${CHROME_BASE}-run2" >> $GITHUB_ENV
+      - name: Download Maven Local testit artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: m2-testit
+          path: /home/runner/.m2/repository/ru/testit
       - name: Setup environment
         run: |
-          for attempt in 1 2 3; do
-            if ./gradlew --no-daemon -DdisableSign=true publishToMavenLocal; then
-              break
-            fi
-            if [ "$attempt" -eq 3 ]; then
-              echo "publishToMavenLocal failed after 3 attempts" >&2
-              exit 1
-            fi
-            sleep_secs=$((attempt * 15))
-            echo "publishToMavenLocal failed (attempt $attempt); retrying in ${sleep_secs}s..."
-            sleep "$sleep_secs"
-          done
           dotnet build --configuration Debug --property WarningLevel=0 api-validator-dotnet
           pip3 install testit-cli
       - name: Ensure CI project and rewrite WI ids
@@ -225,7 +258,7 @@ jobs:
               echo "EnsureCiProject failed after 3 attempts" >&2
               exit 1
             fi
-            sleep_secs=$((attempt * 15))
+            sleep_secs=$((attempt * 20 + RANDOM % 30))
             echo "EnsureCiProject failed (attempt $attempt); retrying in ${sleep_secs}s..."
             sleep "$sleep_secs"
           done
@@ -276,7 +309,7 @@ jobs:
               echo "gradle resolve (help) failed after 3 attempts" >&2
               exit 1
             fi
-            sleep_secs=$((attempt * 15))
+            sleep_secs=$((attempt * 20 + RANDOM % 30))
             echo "gradle resolve failed (attempt $attempt); retrying in ${sleep_secs}s..."
             sleep "$sleep_secs"
           done
@@ -314,6 +347,7 @@ jobs:
           echo "TMS_TEST_RUN_ID=$(<${{ env.TEMP_FILE }})" >> $GITHUB_ENV
 
       - name: Test importRealtime=true
+        timeout-minutes: 20
         run: |
           export TMS_IMPORT_REALTIME=true
           cd java-examples/${{ matrix.project_name }}
@@ -348,7 +382,7 @@ jobs:
               echo "gradle resolve (help) failed after 3 attempts" >&2
               exit 1
             fi
-            sleep_secs=$((attempt * 15))
+            sleep_secs=$((attempt * 20 + RANDOM % 30))
             echo "gradle resolve failed (attempt $attempt); retrying in ${sleep_secs}s..."
             sleep "$sleep_secs"
           done
@@ -399,7 +433,7 @@ jobs:
               echo "gradle resolve (help) failed after 3 attempts" >&2
               exit 1
             fi
-            sleep_secs=$((attempt * 15))
+            sleep_secs=$((attempt * 20 + RANDOM % 30))
             echo "gradle resolve failed (attempt $attempt); retrying in ${sleep_secs}s..."
             sleep "$sleep_secs"
           done
@@ -476,7 +510,7 @@ jobs:
               echo "gradle resolve (help) failed after 3 attempts" >&2
               exit 1
             fi
-            sleep_secs=$((attempt * 15))
+            sleep_secs=$((attempt * 20 + RANDOM % 30))
             echo "gradle resolve failed (attempt $attempt); retrying in ${sleep_secs}s..."
             sleep "$sleep_secs"
           done
@@ -579,7 +613,7 @@ jobs:
               echo "gradle resolve (help) failed after 3 attempts" >&2
               exit 1
             fi
-            sleep_secs=$((attempt * 15))
+            sleep_secs=$((attempt * 20 + RANDOM % 30))
             echo "gradle resolve failed (attempt $attempt); retrying in ${sleep_secs}s..."
             sleep "$sleep_secs"
           done
