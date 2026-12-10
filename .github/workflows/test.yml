@@ -145,14 +145,12 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: testit-tms/api-validator-dotnet
-          ref: feat/TMS-38946
           token: ${{ env.GITHUB_PAT }}
           path: api-validator-dotnet
       - name: Checkout java-examples
         uses: actions/checkout@v4
         with:
           repository: testit-tms/java-examples
-          ref: feat/TMS-38946
           token: ${{ env.GITHUB_PAT }}
           path: java-examples
       - name: Show validator/examples SHAs

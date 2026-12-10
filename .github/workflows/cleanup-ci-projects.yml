@@ -22,7 +22,6 @@ jobs:
         uses: actions/checkout@v6
         with:
           repository: testit-tms/api-validator-dotnet
-          ref: feat/TMS-38946
           token: ${{ env.GITHUB_PAT }}
           path: api-validator-dotnet
       - name: Setup dotnet
