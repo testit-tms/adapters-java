@@ -23,6 +23,7 @@ public class TmsApiClient implements ITmsApiClient {
     private static final int MAX_TRIES = 4;
     private static final int WAITING_TIME = 100;
     private static final int TESTS_LIMIT = 100;
+    private static final int HTTP_TIMEOUT_MS = 60000;
     private static final UUID EMPTY_TEST_POINT_ID = UUID.fromString("00000000-0000-0000-0000-000000000000");
 
     private final TestRunsApi testRunsApi;
@@ -39,6 +40,8 @@ public class TmsApiClient implements ITmsApiClient {
         apiClient.setBasePath(config.getUrl());
         apiClient.setApiKeyPrefix(AUTH_PREFIX);
         apiClient.setApiKey(config.getPrivateToken());
+        apiClient.setConnectTimeout(HTTP_TIMEOUT_MS);
+        apiClient.setReadTimeout(HTTP_TIMEOUT_MS);
 
         clientConfiguration = config;
         testRunsApi = new TestRunsApi(apiClient);

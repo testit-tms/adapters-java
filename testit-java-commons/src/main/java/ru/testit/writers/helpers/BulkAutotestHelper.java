@@ -161,12 +161,7 @@ public class BulkAutotestHelper {
                 n
         );
         Map<String, String> createdIdsByExternalId = new ConcurrentHashMap<>();
-        parallelAutoTestOps(unique, m -> () -> {
-            String id = apiClient.createAutoTest(m);
-            if (id != null && !id.isEmpty()) {
-                createdIdsByExternalId.put(externalIdKey(m.getExternalId()), id);
-            }
-        });
+        parallelAutoTestOps(unique, m -> () -> createAutoTestOrResolveExisting(m, createdIdsByExternalId));
         List<List<AutoTestResultsForTestRunModel>> batches = partitionResultsUniqueAutotestPerBatch(resultsForAutotestsBeingCreated);
         LOGGER.info("sendTestResults: {} batch(es), {} result row(s)", batches.size(), n);
         for (List<AutoTestResultsForTestRunModel> batch : batches) {
@@ -294,9 +289,39 @@ public class BulkAutotestHelper {
         }
     }
 
+    private void createAutoTestOrResolveExisting(
+            AutoTestCreateApiModel model,
+            Map<String, String> createdIdsByExternalId
+    ) throws ApiException {
+        try {
+            String id = apiClient.createAutoTest(model);
+            if (id != null && !id.isEmpty()) {
+                createdIdsByExternalId.put(externalIdKey(model.getExternalId()), id);
+            }
+        } catch (ApiException e) {
+            if (!isAlreadyExists(e)) {
+                throw e;
+            }
+            LOGGER.warn(
+                    "createAutoTest AlreadyExists for externalId={}, resolving existing autotest",
+                    model.getExternalId()
+            );
+            AutoTestApiResult existing = apiClient.getAutoTestByExternalId(model.getExternalId());
+            if (existing == null || existing.getId() == null) {
+                throw e;
+            }
+            createdIdsByExternalId.put(externalIdKey(model.getExternalId()), existing.getId().toString());
+        }
+    }
+
     private static boolean isDbConcurrency(ApiException e) {
         String m = e.getMessage();
         return m != null && m.contains("DbUpdateConcurrencyException");
+    }
+
+    private static boolean isAlreadyExists(ApiException e) {
+        String m = e.getMessage();
+        return m != null && m.contains("AlreadyExistsException");
     }
 
     private static void sleepBackoff(int attempt) throws ApiException {

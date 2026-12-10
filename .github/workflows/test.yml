@@ -35,11 +35,18 @@ env:
   JAVA_VERSION: "8.0.512"
   PYTHON_VERSION: 3.12
   TEMP_FILE: tmp/output.txt
+  FILTER_FILE: tmp/filter.txt
   TMS_ADAPTER_MODE: 1
   TMS_CERT_VALIDATION: false
   TMS_PRIVATE_TOKEN: ${{ secrets.TESTIT_PRIVATE_TOKEN }}
+  TMS_TOKEN: ${{ secrets.TESTIT_PRIVATE_TOKEN }}
   TMS_URL: ${{ secrets.TESTIT_URL }}
   TMS_IMPORT_REALTIME: false
+
+concurrency:
+  group: e2e-${{ github.repository }}-pr-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: false
+
 jobs:
   # should control launch of everything else depending on this step
   check-label:
@@ -47,110 +54,219 @@ jobs:
     outputs:
       should_run: ${{ steps.check.outputs.should_run }}
     steps:
-      - name: Check if run-e2e label is present
+      - name: Check run-e2e label or workflow_dispatch
         id: check
         run: |
-          if [ "${{ contains(github.event.pull_request.labels.*.name, 'run-e2e') }}" = "true" ]; then
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || \
+             [ "${{ contains(github.event.pull_request.labels.*.name, 'run-e2e') }}" = "true" ]; then
             echo "should_run=true" >> $GITHUB_OUTPUT
           else
             echo "should_run=false" >> $GITHUB_OUTPUT
           fi
 
-  test-gradle:
+  # One local install + examples resolve for the whole matrix — avoids N parallel Maven Central hits (429).
+  prepare-local-dependencies:
     needs: check-label
+    if: needs.check-label.outputs.should_run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout adapters-java
+        uses: actions/checkout@v4
+      - name: Checkout java-examples
+        uses: actions/checkout@v4
+        with:
+          repository: testit-tms/java-examples
+          token: ${{ env.GITHUB_PAT }}
+          path: java-examples
+      - name: Setup java
+        uses: actions/setup-java@v6
+        with:
+          distribution: ${{ env.JAVA_DISTRIBUTION }}
+          java-package: jdk
+          # Modules like junit6/cucumber8 need 17; local m2 is bytecode-compatible for older example JDKs.
+          java-version: "17"
+          cache: gradle
+      - name: Configure Maven Central mirror
+        run: |
+          mkdir -p "$HOME/.gradle"
+          cat > "$HOME/.gradle/init.gradle" <<'EOF'
+          settingsEvaluated { settings ->
+              settings.pluginManagement.repositories {
+                  maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }
+                  gradlePluginPortal()
+                  mavenCentral()
+              }
+          }
+          allprojects {
+              buildscript {
+                  repositories {
+                      maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }
+                      mavenCentral()
+                      gradlePluginPortal()
+                  }
+              }
+              repositories {
+                  maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }
+                  mavenLocal()
+                  mavenCentral()
+              }
+          }
+          EOF
+      - name: Install adapters to Maven Local
+        run: |
+          for attempt in 1 2 3; do
+            if ./gradlew --no-daemon -DdisableSign=true publishToMavenLocal; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo "publishToMavenLocal failed after 3 attempts" >&2
+              exit 1
+            fi
+            sleep_secs=$((attempt * 20 + RANDOM % 30))
+            echo "publishToMavenLocal failed (attempt $attempt); retrying in ${sleep_secs}s..."
+            sleep "$sleep_secs"
+          done
+      - name: Warm java-examples dependencies
+        run: |
+          projects=(
+            gradle-junit4
+            gradle-junit5
+            gradle-junit6
+            gradle-testng
+            jbehave-gradle-junit5
+            jbehave-gradle-junit4
+            jbehave-gradle-testng
+            cucumber7-gradle-testng
+            cucumber7-gradle-junit4
+            cucumber7-gradle-junit5
+            cucumber8-gradle-testng
+            cucumber8-gradle-junit4
+            cucumber8-gradle-junit5
+            cucumber6-gradle-junit5
+            cucumber6-gradle-junit4
+            cucumber6-gradle-testng
+            cucumber5-gradle-junit4
+            cucumber5-gradle-junit5
+            cucumber5-gradle-testng
+            cucumber4-gradle-junit4
+            cucumber4-gradle-testng
+            selenide-gradle-junit5
+            serenity2-gradle-junit4
+            serenity3-gradle-junit4
+          )
+          for project in "${projects[@]}"; do
+            echo "==> Warm testClasses: ${project}"
+            pushd "java-examples/${project}" >/dev/null
+            chmod +x ./gradlew
+            ok=0
+            for attempt in 1 2 3; do
+              if ./gradlew testClasses --no-daemon; then
+                ok=1
+                break
+              fi
+              if [ "$attempt" -eq 3 ]; then
+                echo "testClasses failed for ${project} after 3 attempts" >&2
+                popd >/dev/null
+                exit 1
+              fi
+              sleep_secs=$((attempt * 20 + RANDOM % 30))
+              echo "testClasses failed for ${project} (attempt $attempt); retrying in ${sleep_secs}s..."
+              sleep "$sleep_secs"
+            done
+            popd >/dev/null
+            [ "$ok" -eq 1 ]
+          done
+      - name: Upload Maven Local testit artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: m2-testit
+          path: /home/runner/.m2/repository/ru/testit
+          if-no-files-found: error
+          retention-days: 1
+      - name: Upload Gradle modules cache
+        uses: actions/upload-artifact@v4
+        with:
+          name: gradle-modules-cache
+          path: /home/runner/.gradle/caches/modules-2
+          if-no-files-found: error
+          retention-days: 1
+
+  test-gradle:
+    needs: [check-label, prepare-local-dependencies]
+    if: needs.check-label.outputs.should_run == 'true'
     name: ${{ matrix.project_name }}
     runs-on: ubuntu-latest
+    timeout-minutes: 40
     strategy:
       fail-fast: false
+      max-parallel: 8
       matrix:
         include:
           - project_name: gradle-junit4
-            configuration_id: GRADLE_JUNIT4_CONFIGURATION_ID
-            project_id: GRADLE_JUNIT4_PROJECT_ID
+            wi_rewrite_files: java-examples/gradle-junit4/src/test/java/examples/AnnotationTests.java
           - project_name: gradle-junit5
-            configuration_id: GRADLE_JUNIT5_CONFIGURATION_ID
-            project_id: GRADLE_JUNIT5_PROJECT_ID
+            wi_rewrite_files: java-examples/gradle-junit5/src/test/java/examples/AnnotationTests.java
           - project_name: gradle-junit6
-            configuration_id: GRADLE_JUNIT6_CONFIGURATION_ID
-            project_id: GRADLE_JUNIT6_PROJECT_ID
             java_version: 17
+            wi_rewrite_files: java-examples/gradle-junit6/src/test/java/examples/AnnotationTests.java
           - project_name: gradle-testng
-            configuration_id: GRADLE_TESTNG_CONFIGURATION_ID
-            project_id: GRADLE_TESTNG_PROJECT_ID
+            wi_rewrite_files: java-examples/gradle-testng/src/test/java/examples/AnnotationTests.java
 
           - project_name: jbehave-gradle-junit5
-            configuration_id: JBEHAVE_GRADLE_JUNIT5_CONFIGURATION_ID
-            project_id: JBEHAVE_GRADLE_JUNIT5_PROJECT_ID
+            wi_rewrite_files: java-examples/jbehave-gradle-junit5/src/test/resources/stories/annotations-tests.story
           - project_name: jbehave-gradle-junit4
-            configuration_id: JBEHAVE_GRADLE_JUNIT4_CONFIGURATION_ID
-            project_id: JBEHAVE_GRADLE_JUNIT4_PROJECT_ID
+            wi_rewrite_files: java-examples/jbehave-gradle-junit4/src/test/resources/stories/annotations-tests.story
           - project_name: jbehave-gradle-testng
-            configuration_id: JBEHAVE_GRADLE_TESTNG_CONFIGURATION_ID
-            project_id: JBEHAVE_GRADLE_TESTNG_PROJECT_ID
+            wi_rewrite_files: java-examples/jbehave-gradle-testng/src/test/resources/stories/annotations-tests.story
 
           - project_name: cucumber7-gradle-testng
-            configuration_id: CUCUMBER7_GRADLE_TESTNG_CONFIGURATION_ID
-            project_id: CUCUMBER7_GRADLE_TESTNG_PROJECT_ID
+            wi_rewrite_files: java-examples/cucumber7-gradle-testng/src/test/resources/features/annotations-tests.feature
           - project_name: cucumber7-gradle-junit4
-            configuration_id: CUCUMBER7_GRADLE_JUNIT4_CONFIGURATION_ID
-            project_id: CUCUMBER7_GRADLE_JUNIT4_PROJECT_ID
+            wi_rewrite_files: java-examples/cucumber7-gradle-junit4/src/test/resources/features/annotations-tests.feature
           - project_name: cucumber7-gradle-junit5
-            configuration_id: CUCUMBER7_GRADLE_JUNIT5_CONFIGURATION_ID
-            project_id: CUCUMBER7_GRADLE_JUNIT5_PROJECT_ID
+            wi_rewrite_files: java-examples/cucumber7-gradle-junit5/src/test/resources/examples/annotations-tests.feature
 
           - project_name: cucumber8-gradle-testng
-            configuration_id: CUCUMBER8_GRADLE_TESTNG_CONFIGURATION_ID
-            project_id: CUCUMBER8_GRADLE_TESTNG_PROJECT_ID
             java_version: 17
+            wi_rewrite_files: java-examples/cucumber8-gradle-testng/src/test/resources/features/annotations-tests.feature
           - project_name: cucumber8-gradle-junit4
-            configuration_id: CUCUMBER8_GRADLE_JUNIT4_CONFIGURATION_ID
-            project_id: CUCUMBER8_GRADLE_JUNIT4_PROJECT_ID
             java_version: 17
+            wi_rewrite_files: java-examples/cucumber8-gradle-junit4/src/test/resources/features/annotations-tests.feature
           - project_name: cucumber8-gradle-junit5
-            configuration_id: CUCUMBER8_GRADLE_JUNIT5_CONFIGURATION_ID
-            project_id: CUCUMBER8_GRADLE_JUNIT5_PROJECT_ID
             java_version: 17
+            wi_rewrite_files: java-examples/cucumber8-gradle-junit5/src/test/resources/examples/annotations-tests.feature
 
           - project_name: cucumber6-gradle-junit5
-            configuration_id: CUCUMBER6_GRADLE_JUNIT5_CONFIGURATION_ID
-            project_id: CUCUMBER6_GRADLE_JUNIT5_PROJECT_ID
+            wi_rewrite_files: java-examples/cucumber6-gradle-junit5/src/test/resources/examples/annotations-tests.feature
           - project_name: cucumber6-gradle-junit4
-            configuration_id: CUCUMBER6_GRADLE_JUNIT4_CONFIGURATION_ID
-            project_id: CUCUMBER6_GRADLE_JUNIT4_PROJECT_ID
+            wi_rewrite_files: java-examples/cucumber6-gradle-junit4/src/test/resources/features/annotations-tests.feature
           - project_name: cucumber6-gradle-testng
-            configuration_id: CUCUMBER6_GRADLE_TESTNG_CONFIGURATION_ID
-            project_id: CUCUMBER6_GRADLE_TESTNG_PROJECT_ID
+            wi_rewrite_files: java-examples/cucumber6-gradle-testng/src/test/resources/features/annotations-tests.feature
 
           - project_name: cucumber5-gradle-junit4
-            configuration_id: CUCUMBER5_GRADLE_JUNIT4_CONFIGURATION_ID
-            project_id: CUCUMBER5_GRADLE_JUNIT4_PROJECT_ID
+            wi_rewrite_files: java-examples/cucumber5-gradle-junit4/src/test/resources/features/annotations-tests.feature
           - project_name: cucumber5-gradle-junit5
-            configuration_id: CUCUMBER5_GRADLE_JUNIT5_CONFIGURATION_ID
-            project_id: CUCUMBER5_GRADLE_JUNIT5_PROJECT_ID
+            wi_rewrite_files: java-examples/cucumber5-gradle-junit5/src/test/resources/examples/annotations-tests.feature
           - project_name: cucumber5-gradle-testng
-            configuration_id: CUCUMBER5_GRADLE_TESTNG_CONFIGURATION_ID
-            project_id: CUCUMBER5_GRADLE_TESTNG_PROJECT_ID
+            wi_rewrite_files: java-examples/cucumber5-gradle-testng/src/test/resources/features/annotations-tests.feature
 
           - project_name: cucumber4-gradle-junit4
-            configuration_id: CUCUMBER4_GRADLE_JUNIT4_CONFIGURATION_ID
-            project_id: CUCUMBER4_GRADLE_JUNIT4_PROJECT_ID
+            wi_rewrite_files: java-examples/cucumber4-gradle-junit4/src/test/resources/features/annotations-tests.feature
           - project_name: cucumber4-gradle-testng
-            configuration_id: CUCUMBER4_GRADLE_TESTNG_CONFIGURATION_ID
-            project_id: CUCUMBER4_GRADLE_TESTNG_PROJECT_ID
+            wi_rewrite_files: java-examples/cucumber4-gradle-testng/src/test/resources/features/annotations-tests.feature
 
           - project_name: selenide-gradle-junit5
-            configuration_id: SELENIDE_GRADLE_JUNIT5_CONFIGURATION_ID
-            project_id: SELENIDE_GRADLE_JUNIT5_PROJECT_ID
+            needs_chrome: true
+            wi_rewrite_files: java-examples/selenide-gradle-junit5/src/test/java/ru/testit/samples/ExampleTests.java
           - project_name: serenity2-gradle-junit4
-            configuration_id: SERENITY2_GRADLE_JUNIT4_CONFIGURATION_ID
-            project_id: SERENITY2_GRADLE_JUNIT4_PROJECT_ID
+            wi_rewrite_files: ""
           - project_name: serenity3-gradle-junit4
-            configuration_id: SERENITY3_GRADLE_JUNIT4_CONFIGURATION_ID
-            project_id: SERENITY3_GRADLE_JUNIT4_PROJECT_ID
+            wi_rewrite_files: ""
     env:
-      TMS_CONFIGURATION_ID: ${{ secrets[matrix.configuration_id] }}
-      TMS_PROJECT_ID: ${{ secrets[matrix.project_id] }}
       TMS_TEST_RUN_NAME: ${{ matrix.project_name }} TestRun
+      TMS_EXPECTED_DIR: ${{ matrix.project_name }}
+      SUBSET_IDS_FILE: api-validator-dotnet/ci/mode0/${{ matrix.project_name }}/external-ids.txt
     steps:
       - name: Checkout adapters-java
         uses: actions/checkout@v4
@@ -158,14 +274,13 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: testit-tms/api-validator-dotnet
-          ref: main
           token: ${{ env.GITHUB_PAT }}
           path: api-validator-dotnet
       - name: Checkout java-examples
         uses: actions/checkout@v4
         with:
           repository: testit-tms/java-examples
-          ref: main
+          token: ${{ env.GITHUB_PAT }}
           path: java-examples
       - name: Show validator/examples SHAs
         run: |
@@ -183,16 +298,96 @@ jobs:
           distribution: ${{ env.JAVA_DISTRIBUTION }}
           java-package: jdk
           java-version: ${{ matrix.java_version || env.JAVA_VERSION }}
+          cache: gradle
       - name: Setup python
         uses: actions/setup-python@v5
         with:
           python-version: ${{ env.PYTHON_VERSION }}
+      - name: Setup Chrome
+        if: matrix.needs_chrome == true
+        uses: browser-actions/setup-chrome@v1
+        with:
+          chrome-version: stable
+      - name: Configure Selenide for CI
+        if: matrix.needs_chrome == true
+        run: |
+          CHROME_BASE="/tmp/chrome-${{ github.run_id }}-${{ matrix.project_name }}"
+          CHROME_ARGS="--no-sandbox,--disable-dev-shm-usage,--disable-gpu,--remote-allow-origins=*"
+          echo "SELENIDE_CHROME_BASE=${CHROME_BASE}" >> $GITHUB_ENV
+          echo "SELENIDE_OPTS=-Dselenide.headless=true -Dchromeoptions.args=${CHROME_ARGS},--user-data-dir=${CHROME_BASE}-run1" >> $GITHUB_ENV
+          echo "SELENIDE_OPTS_MODE2=-Dselenide.headless=true -Dchromeoptions.args=${CHROME_ARGS},--user-data-dir=${CHROME_BASE}-run2" >> $GITHUB_ENV
+      - name: Configure Maven Central mirror
+        run: |
+          mkdir -p "$HOME/.gradle"
+          cat > "$HOME/.gradle/init.gradle" <<'EOF'
+          settingsEvaluated { settings ->
+              settings.pluginManagement.repositories {
+                  maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }
+                  gradlePluginPortal()
+                  mavenCentral()
+              }
+          }
+          allprojects {
+              buildscript {
+                  repositories {
+                      maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }
+                      mavenCentral()
+                      gradlePluginPortal()
+                  }
+              }
+              repositories {
+                  maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }
+                  mavenLocal()
+                  mavenCentral()
+              }
+          }
+          EOF
+      - name: Download Maven Local testit artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: m2-testit
+          path: /home/runner/.m2/repository/ru/testit
+      - name: Download Gradle modules cache
+        uses: actions/download-artifact@v4
+        with:
+          name: gradle-modules-cache
+          path: /home/runner/.gradle/caches/modules-2
       - name: Setup environment
         run: |
-          ./gradlew --no-daemon -DdisableSign=true publishToMavenLocal
           dotnet build --configuration Debug --property WarningLevel=0 api-validator-dotnet
-          pip install testit-cli
-          
+          pip3 install testit-cli
+      - name: Ensure CI project and rewrite WI ids
+        env:
+          TMS_TEST_RUN_ID: skip
+          TMS_WI_REWRITE_FILES: ${{ matrix.wi_rewrite_files }}
+        run: |
+          REPO_SLUG="${GITHUB_REPOSITORY##*/}"
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            PROJECT_NAME="ci-${REPO_SLUG}-${{ matrix.project_name }}-run-${{ github.run_id }}"
+            echo "CI_DELETE_PROJECT_NAME=${PROJECT_NAME}" >> "$GITHUB_ENV"
+          else
+            PROJECT_NAME="ci-${REPO_SLUG}-${{ matrix.project_name }}-pr-${{ github.event.pull_request.number }}"
+          fi
+          export TMS_CI_PROJECT_NAME="${PROJECT_NAME}"
+          unset TMS_PROJECT_ID || true
+          for attempt in 1 2 3; do
+            if dotnet test --configuration Debug --no-build --filter "FullyQualifiedName~EnsureCiProjectTests" --logger:"console;verbosity=detailed" api-validator-dotnet; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo "EnsureCiProject failed after 3 attempts" >&2
+              exit 1
+            fi
+            sleep_secs=$((attempt * 20 + RANDOM % 30))
+            echo "EnsureCiProject failed (attempt $attempt); retrying in ${sleep_secs}s..."
+            sleep "$sleep_secs"
+          done
+
+      - name: Clear Project AutoTests
+        env:
+          TMS_TEST_RUN_ID: skip
+        run: |
+          dotnet test --configuration Debug --no-build --filter "FullyQualifiedName~ClearProjectAutoTests" --logger:"console;verbosity=detailed" api-validator-dotnet
 
       - name: Create TestRun
         run: |
@@ -218,15 +413,34 @@ jobs:
             && echo "sync-storage health: ok" \
             || echo "sync-storage health: not ready yet"
 
+          if [ -n "${SELENIDE_CHROME_BASE:-}" ]; then
+            pkill -f chromedriver || true
+            pkill -f "chrome.*--user-data-dir" || true
+            rm -rf "${SELENIDE_CHROME_BASE}"-* || true
+            sleep 1
+          fi
+
           chmod +x ./gradlew
-          ./gradlew test --no-daemon -DtmsUrl=${{ env.TMS_URL }} -DtmsPrivateToken=${{ env.TMS_PRIVATE_TOKEN }} \
+          for attempt in 1 2 3; do
+            if ./gradlew testClasses --no-daemon; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo "gradle resolve (testClasses) failed after 3 attempts" >&2
+              exit 1
+            fi
+            sleep_secs=$((attempt * 20 + RANDOM % 30))
+            echo "gradle resolve failed (attempt $attempt); retrying in ${sleep_secs}s..."
+            sleep "$sleep_secs"
+          done
+          ./gradlew test --no-daemon ${SELENIDE_OPTS:-} -DtmsUrl=${{ env.TMS_URL }} -DtmsPrivateToken=${{ env.TMS_PRIVATE_TOKEN }} \
           -DtmsProjectId=${{ env.TMS_PROJECT_ID }} -DtmsConfigurationId=${{ env.TMS_CONFIGURATION_ID }} \
           -DtmsAdapterMode=${{ env.TMS_ADAPTER_MODE }} -DtmsTestRunId=${{ env.TMS_TEST_RUN_ID }} \
           -DtmsCertValidation=${{ env.TMS_CERT_VALIDATION }} || true # ignore error code
 
           sleep 1
 
-          # SS may already exit after Work X ("no active workers") — Connection refused is success, not a failure.
+          # SS may already exit after Work X ("no active workers") РІР‚вЂќ Connection refused is success, not a failure.
           if curl -sf --connect-timeout 2 --max-time 3 http://127.0.0.1:49152/health >/dev/null; then
             curl -sf --max-time 300 \
               "http://127.0.0.1:49152/wait-completion?testRunId=${{ env.TMS_TEST_RUN_ID }}" \
@@ -234,7 +448,7 @@ jobs:
               || echo "wait-completion: sync-storage closed during wait"
           else
             if grep -q "Work X completed successfully" service.log 2>/dev/null; then
-              echo "sync-storage already stopped — Work X marker found in service.log"
+              echo "sync-storage already stopped РІР‚вЂќ Work X marker found in service.log"
             else
               echo "WARNING: sync-storage stopped without Work X success marker"
             fi
@@ -244,7 +458,7 @@ jobs:
           # cat /home/runner/work/adapters-java/adapters-java/java-examples/gradle-junit5/build/.caches/shutdown.log
       - name: Validate
         run: |
-          dotnet test --configuration Debug --no-build --logger:"console;verbosity=detailed" api-validator-dotnet
+          dotnet test --configuration Debug --no-build --filter "FullyQualifiedName!~ClearProjectAutoTests&FullyQualifiedName!~EnsureCi&FullyQualifiedName!~CleanupCi&FullyQualifiedName!~DeleteCi" --logger:"console;verbosity=detailed" api-validator-dotnet
 
 
       - name: Create TestRun
@@ -253,6 +467,7 @@ jobs:
           echo "TMS_TEST_RUN_ID=$(<${{ env.TEMP_FILE }})" >> $GITHUB_ENV
 
       - name: Test importRealtime=true
+        timeout-minutes: 20
         run: |
           export TMS_IMPORT_REALTIME=true
           cd java-examples/${{ matrix.project_name }}
@@ -271,8 +486,27 @@ jobs:
             && echo "sync-storage health: ok" \
             || echo "sync-storage health: not ready yet"
 
+          if [ -n "${SELENIDE_CHROME_BASE:-}" ]; then
+            pkill -f chromedriver || true
+            pkill -f "chrome.*--user-data-dir" || true
+            rm -rf "${SELENIDE_CHROME_BASE}"-* || true
+            sleep 1
+          fi
+
           chmod +x ./gradlew
-          ./gradlew test --no-daemon -DtmsUrl=${{ env.TMS_URL }} -DtmsPrivateToken=${{ env.TMS_PRIVATE_TOKEN }} \
+          for attempt in 1 2 3; do
+            if ./gradlew testClasses --no-daemon; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo "gradle resolve (testClasses) failed after 3 attempts" >&2
+              exit 1
+            fi
+            sleep_secs=$((attempt * 20 + RANDOM % 30))
+            echo "gradle resolve failed (attempt $attempt); retrying in ${sleep_secs}s..."
+            sleep "$sleep_secs"
+          done
+          ./gradlew test --no-daemon ${SELENIDE_OPTS:-} -DtmsUrl=${{ env.TMS_URL }} -DtmsPrivateToken=${{ env.TMS_PRIVATE_TOKEN }} \
           -DtmsProjectId=${{ env.TMS_PROJECT_ID }} -DtmsConfigurationId=${{ env.TMS_CONFIGURATION_ID }} \
           -DtmsAdapterMode=${{ env.TMS_ADAPTER_MODE }} -DtmsTestRunId=${{ env.TMS_TEST_RUN_ID }} \
           -DtmsCertValidation=${{ env.TMS_CERT_VALIDATION }} || true # ignore error code
@@ -286,7 +520,7 @@ jobs:
               || echo "wait-completion: sync-storage closed during wait"
           else
             if grep -q "Work X completed successfully" service.log 2>/dev/null; then
-              echo "sync-storage already stopped — Work X marker found in service.log"
+              echo "sync-storage already stopped РІР‚вЂќ Work X marker found in service.log"
             else
               echo "WARNING: sync-storage stopped without Work X success marker"
             fi
@@ -296,28 +530,47 @@ jobs:
 
       - name: Validate importRealtime=true
         run: |
-          dotnet test --configuration Debug --no-build --logger:"console;verbosity=detailed" api-validator-dotnet
+          dotnet test --configuration Debug --no-build --filter "FullyQualifiedName!~ClearProjectAutoTests&FullyQualifiedName!~EnsureCi&FullyQualifiedName!~CleanupCi&FullyQualifiedName!~DeleteCi" --logger:"console;verbosity=detailed" api-validator-dotnet
 
 
       - name: Test Adapter Mode 2
         run: |
-          export TMS_ADAPTER_MODE=2
           cd java-examples/${{ matrix.project_name }}
+
+          if [ -n "${SELENIDE_CHROME_BASE:-}" ]; then
+            pkill -f chromedriver || true
+            pkill -f "chrome.*--user-data-dir" || true
+            rm -rf "${SELENIDE_CHROME_BASE}"-* || true
+            sleep 2
+          fi
           
           chmod +x ./gradlew
-          ./gradlew test --no-daemon -DtmsUrl=${{ env.TMS_URL }} -DtmsPrivateToken=${{ env.TMS_PRIVATE_TOKEN }} \
+          for attempt in 1 2 3; do
+            if ./gradlew testClasses --no-daemon; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo "gradle resolve (testClasses) failed after 3 attempts" >&2
+              exit 1
+            fi
+            sleep_secs=$((attempt * 20 + RANDOM % 30))
+            echo "gradle resolve failed (attempt $attempt); retrying in ${sleep_secs}s..."
+            sleep "$sleep_secs"
+          done
+          ./gradlew test --no-daemon ${SELENIDE_OPTS_MODE2:-${SELENIDE_OPTS:-}} -DtmsUrl=${{ env.TMS_URL }} -DtmsPrivateToken=${{ env.TMS_PRIVATE_TOKEN }} \
           -DtmsProjectId=${{ env.TMS_PROJECT_ID }} -DtmsConfigurationId=${{ env.TMS_CONFIGURATION_ID }} \
-          -DtmsAdapterMode=${{ env.TMS_ADAPTER_MODE }} \
+          -DtmsAdapterMode=2 \
           -DtmsCertValidation=${{ env.TMS_CERT_VALIDATION }} || true # ignore error code
 
+          # Mode 2 creates its own test run РІР‚вЂќ do not wait on the previous realtime TMS_TEST_RUN_ID.
           if curl -sf --connect-timeout 2 --max-time 3 http://127.0.0.1:49152/health >/dev/null; then
             curl -sf --max-time 300 \
-              "http://127.0.0.1:49152/wait-completion?testRunId=${{ env.TMS_TEST_RUN_ID }}" \
+              "http://127.0.0.1:49152/wait-completion" \
               && echo "wait-completion: ok" \
               || echo "wait-completion: sync-storage closed during wait"
           else
             if grep -q "Work X completed successfully" service.log 2>/dev/null; then
-              echo "sync-storage already stopped — Work X marker found in service.log"
+              echo "sync-storage already stopped РІР‚вЂќ Work X marker found in service.log"
             else
               echo "WARNING: sync-storage stopped without Work X success marker"
             fi
@@ -326,4 +579,205 @@ jobs:
       - name: Validate Again
         run: |
           export TMS_TEST_RUN_ID=skip
-          dotnet test --configuration Debug --no-build --logger:"console;verbosity=detailed" api-validator-dotnet
+          dotnet test --configuration Debug --no-build --filter "FullyQualifiedName!~ClearProjectAutoTests&FullyQualifiedName!~EnsureCi&FullyQualifiedName!~CleanupCi&FullyQualifiedName!~DeleteCi" --logger:"console;verbosity=detailed" api-validator-dotnet
+
+      # --- Mode 0: full suite, adapter filters by filled test run ---
+      - name: Create filled TestRun Mode 0
+        run: |
+          
+          mkdir -p tmp
+          testit testrun create launch \
+            --url "${{ env.TMS_URL }}" \
+            --token "${{ env.TMS_PRIVATE_TOKEN }}" \
+            --project-id "${{ env.TMS_PROJECT_ID }}" \
+            --configuration-id "${{ env.TMS_CONFIGURATION_ID }}" \
+            --autotest-external-ids-file "${GITHUB_WORKSPACE}/${{ env.SUBSET_IDS_FILE }}" \
+            --testrun-name "${{ matrix.project_name }} Mode0" \
+            --output "${{ env.TEMP_FILE }}"
+          echo "TMS_TEST_RUN_ID=$(<${{ env.TEMP_FILE }})" >> $GITHUB_ENV
+
+      - name: Test Adapter Mode 0
+        run: |
+          export TMS_ADAPTER_MODE=0
+          cd java-examples/${{ matrix.project_name }}
+
+          SYNC_STORAGE_BIN=".caches/syncstorage-linux-amd64"
+          pkill -f "syncstorage.*--port 49152" || true
+          pkill -f "syncstorage-linux-amd64" || true
+          sleep 1
+
+          nohup "$SYNC_STORAGE_BIN" --testRunId ${{ env.TMS_TEST_RUN_ID }} --port 49152 \
+          --baseURL ${{ env.TMS_URL }} --privateToken ${{ env.TMS_PRIVATE_TOKEN }}  > service.log 2>&1 &
+
+          sleep 1
+          curl -sf --connect-timeout 2 --max-time 3 http://127.0.0.1:49152/health >/dev/null \
+            && echo "sync-storage health: ok" \
+            || echo "sync-storage health: not ready yet"
+
+          if [ -n "${SELENIDE_CHROME_BASE:-}" ]; then
+            pkill -f chromedriver || true
+            pkill -f "chrome.*--user-data-dir" || true
+            rm -rf "${SELENIDE_CHROME_BASE}"-* || true
+            sleep 1
+          fi
+
+          chmod +x ./gradlew
+          for attempt in 1 2 3; do
+            if ./gradlew testClasses --no-daemon; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo "gradle resolve (testClasses) failed after 3 attempts" >&2
+              exit 1
+            fi
+            sleep_secs=$((attempt * 20 + RANDOM % 30))
+            echo "gradle resolve failed (attempt $attempt); retrying in ${sleep_secs}s..."
+            sleep "$sleep_secs"
+          done
+          # Full suite РІР‚вЂќ adapter keeps only tests present in the filled run
+          ./gradlew test --no-daemon ${SELENIDE_OPTS:-} -DtmsUrl=${{ env.TMS_URL }} -DtmsPrivateToken=${{ env.TMS_PRIVATE_TOKEN }} \
+          -DtmsProjectId=${{ env.TMS_PROJECT_ID }} -DtmsConfigurationId=${{ env.TMS_CONFIGURATION_ID }} \
+          -DtmsAdapterMode=0 -DtmsTestRunId=${{ env.TMS_TEST_RUN_ID }} \
+          -DtmsCertValidation=${{ env.TMS_CERT_VALIDATION }} || true
+
+          sleep 1
+          if curl -sf --connect-timeout 2 --max-time 3 http://127.0.0.1:49152/health >/dev/null; then
+            curl -sf --max-time 300 \
+              "http://127.0.0.1:49152/wait-completion?testRunId=${{ env.TMS_TEST_RUN_ID }}" \
+              && echo "wait-completion: ok" \
+              || echo "wait-completion: sync-storage closed during wait"
+          else
+            if grep -q "Work X completed successfully" service.log 2>/dev/null; then
+              echo "sync-storage already stopped РІР‚вЂќ Work X marker found in service.log"
+            else
+              echo "WARNING: sync-storage stopped without Work X success marker"
+            fi
+          fi
+          cat service.log
+
+      - name: Validate Mode 0
+        run: |
+          export TMS_EXPECTED_EXTERNAL_IDS_FILE="${GITHUB_WORKSPACE}/${{ env.SUBSET_IDS_FILE }}"
+          dotnet test --configuration Debug --no-build --filter "FullyQualifiedName!~ClearProjectAutoTests&FullyQualifiedName!~EnsureCi&FullyQualifiedName!~CleanupCi&FullyQualifiedName!~DeleteCi" --logger:"console;verbosity=detailed" api-validator-dotnet
+
+      # --- autotests_filter + mode 1 (skip jbehave РІР‚вЂќ no FilterFactory) ---
+      - name: Create filled TestRun Filter
+        if: ${{ !startsWith(matrix.project_name, 'jbehave') }}
+        run: |
+          
+          mkdir -p tmp
+          PN="${{ matrix.project_name }}"
+          case "$PN" in
+            gradle-junit4) FF=gradle-junit4 ;;
+            gradle-junit5) FF=gradle-junit5 ;;
+            gradle-junit6) FF=gradle-junit6 ;;
+            gradle-testng) FF=gradle-testng ;;
+            selenide*) FF=gradle-junit5 ;;
+            serenity*) FF=gradle-cucumber ;;
+            cucumber*) FF=gradle-cucumber ;;
+            *) echo "Unknown project for filter_framework: $PN" >&2; exit 1 ;;
+          esac
+          echo "FILTER_FRAMEWORK=$FF" >> $GITHUB_ENV
+          testit testrun create launch \
+            --url "${{ env.TMS_URL }}" \
+            --token "${{ env.TMS_PRIVATE_TOKEN }}" \
+            --project-id "${{ env.TMS_PROJECT_ID }}" \
+            --configuration-id "${{ env.TMS_CONFIGURATION_ID }}" \
+            --autotest-external-ids-file "${GITHUB_WORKSPACE}/${{ env.SUBSET_IDS_FILE }}" \
+            --testrun-name "${{ matrix.project_name }} Filter" \
+            --output "${{ env.TEMP_FILE }}"
+          echo "TMS_TEST_RUN_ID=$(<${{ env.TEMP_FILE }})" >> $GITHUB_ENV
+          testit autotests_filter \
+            --url "${{ env.TMS_URL }}" \
+            --token "${{ env.TMS_PRIVATE_TOKEN }}" \
+            --configuration-id "${{ env.TMS_CONFIGURATION_ID }}" \
+            --testrun-id "$(<${{ env.TEMP_FILE }})" \
+            --framework "$FF" \
+            --output "${{ env.FILTER_FILE }}"
+          echo "Filter file:" && cat "${{ env.FILTER_FILE }}"
+
+      - name: Test with autotests_filter
+        if: ${{ !startsWith(matrix.project_name, 'jbehave') }}
+        run: |
+          export TMS_ADAPTER_MODE=1
+          cd java-examples/${{ matrix.project_name }}
+
+          SYNC_STORAGE_BIN=".caches/syncstorage-linux-amd64"
+          pkill -f "syncstorage.*--port 49152" || true
+          pkill -f "syncstorage-linux-amd64" || true
+          sleep 1
+
+          nohup "$SYNC_STORAGE_BIN" --testRunId ${{ env.TMS_TEST_RUN_ID }} --port 49152 \
+          --baseURL ${{ env.TMS_URL }} --privateToken ${{ env.TMS_PRIVATE_TOKEN }}  > service.log 2>&1 &
+
+          sleep 1
+          curl -sf --connect-timeout 2 --max-time 3 http://127.0.0.1:49152/health >/dev/null \
+            && echo "sync-storage health: ok" \
+            || echo "sync-storage health: not ready yet"
+
+          FILTER="$(cat ../../${{ env.FILTER_FILE }})"
+
+          if [ -n "${SELENIDE_CHROME_BASE:-}" ]; then
+            pkill -f chromedriver || true
+            pkill -f "chrome.*--user-data-dir" || true
+            rm -rf "${SELENIDE_CHROME_BASE}"-* || true
+            sleep 1
+          fi
+
+          chmod +x ./gradlew
+          for attempt in 1 2 3; do
+            if ./gradlew testClasses --no-daemon; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo "gradle resolve (testClasses) failed after 3 attempts" >&2
+              exit 1
+            fi
+            sleep_secs=$((attempt * 20 + RANDOM % 30))
+            echo "gradle resolve failed (attempt $attempt); retrying in ${sleep_secs}s..."
+            sleep "$sleep_secs"
+          done
+          if [[ "${{ env.FILTER_FRAMEWORK }}" == "gradle-cucumber" ]]; then
+            ./gradlew test --no-daemon ${SELENIDE_OPTS:-} -DtmsUrl=${{ env.TMS_URL }} -DtmsPrivateToken=${{ env.TMS_PRIVATE_TOKEN }} \
+            -DtmsProjectId=${{ env.TMS_PROJECT_ID }} -DtmsConfigurationId=${{ env.TMS_CONFIGURATION_ID }} \
+            -DtmsAdapterMode=1 -DtmsTestRunId=${{ env.TMS_TEST_RUN_ID }} \
+            -DtmsCertValidation=${{ env.TMS_CERT_VALIDATION }} \
+            -Dcucumber.filter.name="$FILTER" || true
+          else
+            # FILTER contains --tests args from CLI
+            ./gradlew test --no-daemon ${SELENIDE_OPTS:-} -DtmsUrl=${{ env.TMS_URL }} -DtmsPrivateToken=${{ env.TMS_PRIVATE_TOKEN }} \
+            -DtmsProjectId=${{ env.TMS_PROJECT_ID }} -DtmsConfigurationId=${{ env.TMS_CONFIGURATION_ID }} \
+            -DtmsAdapterMode=1 -DtmsTestRunId=${{ env.TMS_TEST_RUN_ID }} \
+            -DtmsCertValidation=${{ env.TMS_CERT_VALIDATION }} \
+            $FILTER || true
+          fi
+
+          sleep 1
+          if curl -sf --connect-timeout 2 --max-time 3 http://127.0.0.1:49152/health >/dev/null; then
+            curl -sf --max-time 300 \
+              "http://127.0.0.1:49152/wait-completion?testRunId=${{ env.TMS_TEST_RUN_ID }}" \
+              && echo "wait-completion: ok" \
+              || echo "wait-completion: sync-storage closed during wait"
+          else
+            if grep -q "Work X completed successfully" service.log 2>/dev/null; then
+              echo "sync-storage already stopped РІР‚вЂќ Work X marker found in service.log"
+            else
+              echo "WARNING: sync-storage stopped without Work X success marker"
+            fi
+          fi
+          cat service.log
+
+      - name: Validate Filter
+        if: ${{ !startsWith(matrix.project_name, 'jbehave') }}
+        run: |
+          export TMS_EXPECTED_EXTERNAL_IDS_FILE="${GITHUB_WORKSPACE}/${{ env.SUBSET_IDS_FILE }}"
+          dotnet test --configuration Debug --no-build --filter "FullyQualifiedName!~ClearProjectAutoTests&FullyQualifiedName!~EnsureCi&FullyQualifiedName!~CleanupCi&FullyQualifiedName!~DeleteCi" --logger:"console;verbosity=detailed" api-validator-dotnet
+
+      - name: Delete workflow_dispatch CI project
+        if: always() && github.event_name == 'workflow_dispatch' && env.CI_DELETE_PROJECT_NAME != ''
+        env:
+          TMS_TEST_RUN_ID: skip
+          TMS_PROJECT_ID: skip
+          TMS_CI_PROJECT_NAME: ${{ env.CI_DELETE_PROJECT_NAME }}
+        run: |
+          dotnet test --configuration Debug --no-build --filter "FullyQualifiedName~DeleteCiProjectByNameTests" --logger:"console;verbosity=detailed" api-validator-dotnet
