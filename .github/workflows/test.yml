@@ -64,15 +64,21 @@ jobs:
             echo "should_run=false" >> $GITHUB_OUTPUT
           fi
 
-  # One publish for the whole matrix — avoids N parallel publishToMavenLocal hits on Maven Central (429).
-  publish-adapters:
+  # One local install + examples resolve for the whole matrix — avoids N parallel Maven Central hits (429).
+  prepare-local-dependencies:
     needs: check-label
     if: needs.check-label.outputs.should_run == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - name: Checkout adapters-java
         uses: actions/checkout@v4
+      - name: Checkout java-examples
+        uses: actions/checkout@v4
+        with:
+          repository: testit-tms/java-examples
+          token: ${{ env.GITHUB_PAT }}
+          path: java-examples
       - name: Setup java
         uses: actions/setup-java@v6
         with:
@@ -81,7 +87,33 @@ jobs:
           # Modules like junit6/cucumber8 need 17; local m2 is bytecode-compatible for older example JDKs.
           java-version: "17"
           cache: gradle
-      - name: Publish adapters to Maven Local
+      - name: Configure Maven Central mirror
+        run: |
+          mkdir -p "$HOME/.gradle"
+          cat > "$HOME/.gradle/init.gradle" <<'EOF'
+          settingsEvaluated { settings ->
+              settings.pluginManagement.repositories {
+                  maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }
+                  gradlePluginPortal()
+                  mavenCentral()
+              }
+          }
+          allprojects {
+              buildscript {
+                  repositories {
+                      maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }
+                      mavenCentral()
+                      gradlePluginPortal()
+                  }
+              }
+              repositories {
+                  maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }
+                  mavenLocal()
+                  mavenCentral()
+              }
+          }
+          EOF
+      - name: Install adapters to Maven Local
         run: |
           for attempt in 1 2 3; do
             if ./gradlew --no-daemon -DdisableSign=true publishToMavenLocal; then
@@ -95,6 +127,56 @@ jobs:
             echo "publishToMavenLocal failed (attempt $attempt); retrying in ${sleep_secs}s..."
             sleep "$sleep_secs"
           done
+      - name: Warm java-examples dependencies
+        run: |
+          projects=(
+            gradle-junit4
+            gradle-junit5
+            gradle-junit6
+            gradle-testng
+            jbehave-gradle-junit5
+            jbehave-gradle-junit4
+            jbehave-gradle-testng
+            cucumber7-gradle-testng
+            cucumber7-gradle-junit4
+            cucumber7-gradle-junit5
+            cucumber8-gradle-testng
+            cucumber8-gradle-junit4
+            cucumber8-gradle-junit5
+            cucumber6-gradle-junit5
+            cucumber6-gradle-junit4
+            cucumber6-gradle-testng
+            cucumber5-gradle-junit4
+            cucumber5-gradle-junit5
+            cucumber5-gradle-testng
+            cucumber4-gradle-junit4
+            cucumber4-gradle-testng
+            selenide-gradle-junit5
+            serenity2-gradle-junit4
+            serenity3-gradle-junit4
+          )
+          for project in "${projects[@]}"; do
+            echo "==> Warm testClasses: ${project}"
+            pushd "java-examples/${project}" >/dev/null
+            chmod +x ./gradlew
+            ok=0
+            for attempt in 1 2 3; do
+              if ./gradlew testClasses --no-daemon; then
+                ok=1
+                break
+              fi
+              if [ "$attempt" -eq 3 ]; then
+                echo "testClasses failed for ${project} after 3 attempts" >&2
+                popd >/dev/null
+                exit 1
+              fi
+              sleep_secs=$((attempt * 20 + RANDOM % 30))
+              echo "testClasses failed for ${project} (attempt $attempt); retrying in ${sleep_secs}s..."
+              sleep "$sleep_secs"
+            done
+            popd >/dev/null
+            [ "$ok" -eq 1 ]
+          done
       - name: Upload Maven Local testit artifacts
         uses: actions/upload-artifact@v4
         with:
@@ -102,9 +184,16 @@ jobs:
           path: /home/runner/.m2/repository/ru/testit
           if-no-files-found: error
           retention-days: 1
+      - name: Upload Gradle modules cache
+        uses: actions/upload-artifact@v4
+        with:
+          name: gradle-modules-cache
+          path: /home/runner/.gradle/caches/modules-2
+          if-no-files-found: error
+          retention-days: 1
 
   test-gradle:
-    needs: [check-label, publish-adapters]
+    needs: [check-label, prepare-local-dependencies]
     if: needs.check-label.outputs.should_run == 'true'
     name: ${{ matrix.project_name }}
     runs-on: ubuntu-latest
@@ -227,11 +316,42 @@ jobs:
           echo "SELENIDE_CHROME_BASE=${CHROME_BASE}" >> $GITHUB_ENV
           echo "SELENIDE_OPTS=-Dselenide.headless=true -Dchromeoptions.args=${CHROME_ARGS},--user-data-dir=${CHROME_BASE}-run1" >> $GITHUB_ENV
           echo "SELENIDE_OPTS_MODE2=-Dselenide.headless=true -Dchromeoptions.args=${CHROME_ARGS},--user-data-dir=${CHROME_BASE}-run2" >> $GITHUB_ENV
+      - name: Configure Maven Central mirror
+        run: |
+          mkdir -p "$HOME/.gradle"
+          cat > "$HOME/.gradle/init.gradle" <<'EOF'
+          settingsEvaluated { settings ->
+              settings.pluginManagement.repositories {
+                  maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }
+                  gradlePluginPortal()
+                  mavenCentral()
+              }
+          }
+          allprojects {
+              buildscript {
+                  repositories {
+                      maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }
+                      mavenCentral()
+                      gradlePluginPortal()
+                  }
+              }
+              repositories {
+                  maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }
+                  mavenLocal()
+                  mavenCentral()
+              }
+          }
+          EOF
       - name: Download Maven Local testit artifacts
         uses: actions/download-artifact@v4
         with:
           name: m2-testit
           path: /home/runner/.m2/repository/ru/testit
+      - name: Download Gradle modules cache
+        uses: actions/download-artifact@v4
+        with:
+          name: gradle-modules-cache
+          path: /home/runner/.gradle/caches/modules-2
       - name: Setup environment
         run: |
           dotnet build --configuration Debug --property WarningLevel=0 api-validator-dotnet
@@ -302,11 +422,11 @@ jobs:
 
           chmod +x ./gradlew
           for attempt in 1 2 3; do
-            if ./gradlew --no-daemon help; then
+            if ./gradlew testClasses --no-daemon; then
               break
             fi
             if [ "$attempt" -eq 3 ]; then
-              echo "gradle resolve (help) failed after 3 attempts" >&2
+              echo "gradle resolve (testClasses) failed after 3 attempts" >&2
               exit 1
             fi
             sleep_secs=$((attempt * 20 + RANDOM % 30))
@@ -375,11 +495,11 @@ jobs:
 
           chmod +x ./gradlew
           for attempt in 1 2 3; do
-            if ./gradlew --no-daemon help; then
+            if ./gradlew testClasses --no-daemon; then
               break
             fi
             if [ "$attempt" -eq 3 ]; then
-              echo "gradle resolve (help) failed after 3 attempts" >&2
+              echo "gradle resolve (testClasses) failed after 3 attempts" >&2
               exit 1
             fi
             sleep_secs=$((attempt * 20 + RANDOM % 30))
@@ -426,11 +546,11 @@ jobs:
           
           chmod +x ./gradlew
           for attempt in 1 2 3; do
-            if ./gradlew --no-daemon help; then
+            if ./gradlew testClasses --no-daemon; then
               break
             fi
             if [ "$attempt" -eq 3 ]; then
-              echo "gradle resolve (help) failed after 3 attempts" >&2
+              echo "gradle resolve (testClasses) failed after 3 attempts" >&2
               exit 1
             fi
             sleep_secs=$((attempt * 20 + RANDOM % 30))
@@ -503,11 +623,11 @@ jobs:
 
           chmod +x ./gradlew
           for attempt in 1 2 3; do
-            if ./gradlew --no-daemon help; then
+            if ./gradlew testClasses --no-daemon; then
               break
             fi
             if [ "$attempt" -eq 3 ]; then
-              echo "gradle resolve (help) failed after 3 attempts" >&2
+              echo "gradle resolve (testClasses) failed after 3 attempts" >&2
               exit 1
             fi
             sleep_secs=$((attempt * 20 + RANDOM % 30))
@@ -606,11 +726,11 @@ jobs:
 
           chmod +x ./gradlew
           for attempt in 1 2 3; do
-            if ./gradlew --no-daemon help; then
+            if ./gradlew testClasses --no-daemon; then
               break
             fi
             if [ "$attempt" -eq 3 ]; then
-              echo "gradle resolve (help) failed after 3 attempts" >&2
+              echo "gradle resolve (testClasses) failed after 3 attempts" >&2
               exit 1
             fi
             sleep_secs=$((attempt * 20 + RANDOM % 30))
