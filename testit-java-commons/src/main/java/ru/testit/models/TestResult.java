@@ -5,6 +5,7 @@ import ru.testit.services.Utils;
 
 import java.io.Serializable;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -33,6 +34,7 @@ public class TestResult implements ResultWithSteps, ResultWithAttachments, Resul
     private Long stop;
     private Throwable throwable;
     private Map<String, String> parameters;
+    private Map<String, String> properties = new HashMap<>();
     private boolean automaticCreationTestCases;
     private String externalKey;
     private String layer;
@@ -458,6 +460,26 @@ public class TestResult implements ResultWithSteps, ResultWithAttachments, Resul
      */
     public TestResult setParameters(Map<String, String> parameters) {
         this.parameters = HtmlEscapeUtils.escapeHtmlInObject(parameters);
+        return this;
+    }
+
+    /**
+     * Gets properties.
+     *
+     * @return the properties
+     */
+    public Map<String, String> getProperties() {
+        return properties;
+    }
+
+    /**
+     * Sets properties.
+     *
+     * @param properties the value
+     * @return self for method chaining
+     */
+    public TestResult setProperties(Map<String, String> properties) {
+        this.properties = HtmlEscapeUtils.escapeHtmlInObject(properties);
         return this;
     }
 

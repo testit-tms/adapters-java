@@ -29,6 +29,10 @@ public class AdapterSupportFacade {
         metadataHelper.addParameters(parameters);
     }
 
+    public void addProperties(Map<String, String> properties) {
+        metadataHelper.addProperties(properties);
+    }
+
     public void addTitle(String title) {
         metadataHelper.addTitle(title);
     }
