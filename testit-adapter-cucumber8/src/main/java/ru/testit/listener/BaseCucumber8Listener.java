@@ -66,6 +66,8 @@ public class BaseCucumber8Listener implements ConcurrentEventListener {
     private static final Logger log = LoggerFactory.getLogger(BaseCucumber8Listener.class);
     /** Main container UUIDs to finalize once per Cucumber run (bulk import); supports parallel threads. */
     private static final Set<String> MAIN_UUIDS_PENDING_FINALIZE = ConcurrentHashMap.newKeySet();
+    /** Class container UUIDs to stop once per run (avoid O(n^2) writeClass on every scenario when importRealtime=true). */
+    private static final Set<String> CLASS_UUIDS_PENDING_FINALIZE = ConcurrentHashMap.newKeySet();
     private final AdapterManager adapterManager;
 
     private final ThreadLocal<String> launcherUUID = ThreadLocal.withInitial(() -> UUID.randomUUID().toString());
@@ -125,6 +127,7 @@ public class BaseCucumber8Listener implements ConcurrentEventListener {
 
     public void handleTestRunStartedHandler(TestRunStarted event) {
         MAIN_UUIDS_PENDING_FINALIZE.clear();
+        CLASS_UUIDS_PENDING_FINALIZE.clear();
         hooksById.clear();
         // Keep stepMethodsByLocation: StepDefinition envelopes may arrive before TestRunStarted.
         adapterManager.startTests();
@@ -136,6 +139,10 @@ public class BaseCucumber8Listener implements ConcurrentEventListener {
     }
 
     public void handleTestRunFinishedHandler(TestRunFinished event) {
+        for (String uuid : new ArrayList<>(CLASS_UUIDS_PENDING_FINALIZE)) {
+            adapterManager.stopClassContainer(uuid);
+        }
+        CLASS_UUIDS_PENDING_FINALIZE.clear();
         for (String uuid : new ArrayList<>(MAIN_UUIDS_PENDING_FINALIZE)) {
             adapterManager.stopMainContainer(uuid);
         }
@@ -316,6 +323,7 @@ public class BaseCucumber8Listener implements ConcurrentEventListener {
                 .setUuid(classUUID.get());
 
         adapterManager.startClassContainer(mainUuid, classContainer);
+        CLASS_UUIDS_PENDING_FINALIZE.add(classUUID.get());
 
         currentFeatureFile.set(event.getTestCase().getUri());
         currentFeature.set(scenarioParser.getFeature(currentFeatureFile.get()));
@@ -429,7 +437,6 @@ public class BaseCucumber8Listener implements ConcurrentEventListener {
             );
         }
         adapterManager.stopTestCase(uuid);
-        adapterManager.stopClassContainer(classUUID.get());
     }
 
     public void stepStarted(final TestStepStarted event) {

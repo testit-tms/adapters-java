@@ -23,9 +23,9 @@ When `importRealtime=false`, `HttpWriter.writeTests(MainContainer)` calls `write
 
 `BulkAutotestHelper.partitionResultsUniqueAutotestPerBatch` groups results by `AutoTestResultsForTestRunModel.getAutoTestExternalId()` and builds batches in a **round-robin** fashion so each batch contains at most one row per autotest. If each autotest appears only once, all rows can fit in **one** batch.
 
-## Parallel create/update
+## Sequential create/update
 
-Autotest **create** and **update** calls are executed in a **fixed-size thread pool** (capped, e.g. 16) to reduce wall-clock time while limiting pressure on TMS and concurrency errors.
+Autotest **create** and **update** calls run **sequentially** (one TMS request after another) to avoid `AlreadyExistsException` / index races that aborted a parallel pool mid-flush and left most autotests uncreated. `DbUpdateConcurrencyException` is still retried with backoff via `retryApi`.
 
 ## Deduplication by `externalId`
 
@@ -56,4 +56,4 @@ Work-item link reconciliation:
 | File | Role |
 |------|------|
 | `writers/HttpWriter.java` | Bulk tree walk, `hasAutoTestChanged`, delegates to helper |
-| `writers/helpers/BulkAutotestHelper.java` | Batches, parallel API calls, dedupe, result-only flush |
+| `writers/helpers/BulkAutotestHelper.java` | Batches, sequential API calls, dedupe, result-only flush |
