@@ -13,20 +13,12 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
-import java.util.function.Function;
 
 public class BulkAutotestHelper {
     private static final Logger LOGGER = LoggerFactory.getLogger(BulkAutotestHelper.class);
     private final ITmsApiClient apiClient;
     private final ClientConfiguration config;
     private static final int MAX_TESTS_FOR_IMPORT = 100;
-    /** Cap parallel TMS autoTest create/update calls to reduce DbUpdateConcurrencyException noise. */
-    private static final int MAX_PARALLEL_AUTO_TEST_OPS = 16;
     private final List<AutoTestCreateApiModel> autotestsForCreate;
     private final List<AutoTestUpdateApiModel> autotestsForUpdate;
     /** externalId -> work item globalIds to link after create. */
@@ -156,12 +148,14 @@ public class BulkAutotestHelper {
         int n = autotestsForCreate.size();
         List<AutoTestCreateApiModel> unique = dedupeCreatesLastWins(autotestsForCreate);
         LOGGER.info(
-                "Parallel createAutoTest ({} unique / {} row(s)), then sendTestResults batched (no duplicate autotest per request)",
+                "Sequential createAutoTest ({} unique / {} row(s)), then sendTestResults batched (no duplicate autotest per request)",
                 unique.size(),
                 n
         );
-        Map<String, String> createdIdsByExternalId = new ConcurrentHashMap<>();
-        parallelAutoTestOps(unique, m -> () -> createAutoTestOrResolveExisting(m, createdIdsByExternalId));
+        Map<String, String> createdIdsByExternalId = new HashMap<>();
+        for (AutoTestCreateApiModel model : unique) {
+            retryApi(() -> createAutoTestOrResolveExisting(model, createdIdsByExternalId));
+        }
         List<List<AutoTestResultsForTestRunModel>> batches = partitionResultsUniqueAutotestPerBatch(resultsForAutotestsBeingCreated);
         LOGGER.info("sendTestResults: {} batch(es), {} result row(s)", batches.size(), n);
         for (List<AutoTestResultsForTestRunModel> batch : batches) {
@@ -186,11 +180,13 @@ public class BulkAutotestHelper {
         int n = autotestsForUpdate.size();
         List<AutoTestUpdateApiModel> unique = dedupeUpdatesLastWins(autotestsForUpdate);
         LOGGER.info(
-                "Parallel updateAutoTest ({} unique / {} row(s)), then sendTestResults batched (no duplicate autotest per request)",
+                "Sequential updateAutoTest ({} unique / {} row(s)), then sendTestResults batched (no duplicate autotest per request)",
                 unique.size(),
                 n
         );
-        parallelAutoTestOps(unique, m -> () -> apiClient.updateAutoTest(m));
+        for (AutoTestUpdateApiModel model : unique) {
+            retryApi(() -> apiClient.updateAutoTest(model));
+        }
         List<List<AutoTestResultsForTestRunModel>> batches = partitionResultsUniqueAutotestPerBatch(resultsForAutotestsBeingUpdated);
         LOGGER.info("sendTestResults: {} batch(es), {} result row(s)", batches.size(), n);
         for (List<AutoTestResultsForTestRunModel> batch : batches) {
@@ -252,41 +248,6 @@ public class BulkAutotestHelper {
             m.put(externalIdKey(x.getExternalId()), x);
         }
         return new ArrayList<>(m.values());
-    }
-
-    private <T> void parallelAutoTestOps(List<T> unique, Function<T, ApiVoid> toCall) throws ApiException {
-        int u = unique.size();
-        if (u == 0) {
-            return;
-        }
-        int poolSize = Math.min(MAX_PARALLEL_AUTO_TEST_OPS, u);
-        ExecutorService pool = Executors.newFixedThreadPool(poolSize);
-        List<Future<?>> futures = new ArrayList<>(u);
-        try {
-            for (T item : unique) {
-                ApiVoid call = toCall.apply(item);
-                futures.add(pool.submit(() -> {
-                    retryApi(call);
-                    return null;
-                }));
-            }
-            for (Future<?> f : futures) {
-                try {
-                    f.get();
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                    throw new ApiException(e);
-                } catch (ExecutionException e) {
-                    Throwable c = e.getCause();
-                    if (c instanceof ApiException) {
-                        throw (ApiException) c;
-                    }
-                    throw new ApiException(e);
-                }
-            }
-        } finally {
-            pool.shutdownNow();
-        }
     }
 
     private void createAutoTestOrResolveExisting(

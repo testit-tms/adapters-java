@@ -10,12 +10,13 @@ Technical notes on why Cucumber runs could be slow with `importRealtime=false` a
 
 ## Changes
 
-### 1. Finalize the main container once per test run
+### 1. Finalize the main (and class) container once per test run
 
 - **Handlers:** `TestRunFinished` / `cucumber.api.event.TestRunFinished` (Cucumber 4).
-- **Removed:** `stopMainContainer` from the per-scenario `testFinished` handler.
-- **Added:** A **static concurrent set** of main container UUIDs (one per launcher/thread). On each scenario start, the launcher UUID is registered. On test run finished, **`stopMainContainer` is called once per registered UUID** (supports parallel Cucumber threads).
-- **`TestRunStarted`** clears the set at the beginning of a run.
+- **Removed:** `stopMainContainer` and `stopClassContainer` from the per-scenario `testFinished` handler.
+- **Added:** Static concurrent sets of main and class container UUIDs (one per launcher/thread). On each scenario start, both UUIDs are registered. On test run finished, **`stopClassContainer` then `stopMainContainer` once per registered UUID** (supports parallel Cucumber threads).
+- **`TestRunStarted`** clears both sets at the beginning of a run.
+- **Why class once:** with `importRealtime=true`, `writeClass` updates every child autotest; calling it after every scenario was **O(n²)** TMS traffic and caused CI timeouts.
 
 This aligns behaviour with frameworks that call **start/stop main once** (e.g. JUnit Jupiter after all tests).
 
@@ -41,4 +42,4 @@ When registering a class under a main container, the class UUID is appended **on
 
 ## Operational note
 
-Sync worker status (`in_progress` / `completed`) now transitions **once per test run** at main stop rather than after every scenario, which is usually what you want for a single TMS test run.
+Sync worker status (`in_progress` / `completed`) now transitions **once per test run** at main stop rather than after every scenario, which is usually what you want for a single TMS test run. Class-level fixture export (`writeClass`) also runs once per class UUID at run end.
