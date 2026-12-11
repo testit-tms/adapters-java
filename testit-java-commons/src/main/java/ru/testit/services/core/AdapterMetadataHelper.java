@@ -121,6 +121,26 @@ public class AdapterMetadataHelper {
         );
     }
 
+    public void addProperties(Map<String, String> properties) {
+        if (!adapterConfig.shouldEnableTmsIntegration()) {
+            return;
+        }
+
+        final Optional<String> root = threadContext.getRoot();
+        if (!root.isPresent()) {
+            logger.error("Could not add property: no test is running");
+            return;
+        }
+
+        storage.get(root.get(), TestResult.class).ifPresent(
+                result -> storage.updateIfPresent(
+                        root.get(),
+                        TestResult.class,
+                        r -> r.getProperties().putAll(properties)
+                )
+        );
+    }
+
     public void addTitle(String title) {
         if (!adapterConfig.shouldEnableTmsIntegration()) {
             return;

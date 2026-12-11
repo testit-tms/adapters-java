@@ -317,6 +317,8 @@ Description of methods:
 - `Adapter.addClassName` - a dynamic method for adding subdirectory in the TMS system
 - `Adapter.addParameter` - a dynamic method for adding parameter in the autotest result or the step
 - `Adapter.addParameters` - a dynamic method for adding parameters in the autotest result or the step
+- `Adapter.addProperty` - a dynamic method for adding property in the autotest result
+- `Adapter.addProperties` - a dynamic method for adding properties in the autotest result
 
 Description of SelenideListener methods:
 
