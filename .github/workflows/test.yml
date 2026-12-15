@@ -13,6 +13,7 @@ on:
       - "testit-adapter-junit5/**"
       - "testit-adapter-junit6/**"
       - "testit-adapter-selenide/**"
+      - "testit-adapter-appium/**"
       - "testit-adapter-testng/**"
       - "testit-java-commons/**"
       - "build.gradle.kts"
@@ -79,6 +80,7 @@ jobs:
           repository: testit-tms/java-examples
           token: ${{ env.GITHUB_PAT }}
           path: java-examples
+          ref: feat/TMS-42677
       - name: Setup java
         uses: actions/setup-java@v6
         with:
@@ -152,6 +154,7 @@ jobs:
             cucumber4-gradle-junit4
             cucumber4-gradle-testng
             selenide-gradle-junit5
+            appium-gradle-junit5
             serenity2-gradle-junit4
             serenity3-gradle-junit4
           )
@@ -259,6 +262,9 @@ jobs:
           - project_name: selenide-gradle-junit5
             needs_chrome: true
             wi_rewrite_files: java-examples/selenide-gradle-junit5/src/test/java/ru/testit/samples/ExampleTests.java
+          - project_name: appium-gradle-junit5
+            needs_appium: true
+            wi_rewrite_files: java-examples/appium-gradle-junit5/src/test/java/ru/testit/samples/ExampleTests.java
           - project_name: serenity2-gradle-junit4
             wi_rewrite_files: ""
           - project_name: serenity3-gradle-junit4
@@ -276,12 +282,14 @@ jobs:
           repository: testit-tms/api-validator-dotnet
           token: ${{ env.GITHUB_PAT }}
           path: api-validator-dotnet
+          ref: feat/TMS-42677
       - name: Checkout java-examples
         uses: actions/checkout@v4
         with:
           repository: testit-tms/java-examples
           token: ${{ env.GITHUB_PAT }}
           path: java-examples
+          ref: feat/TMS-42677
       - name: Show validator/examples SHAs
         run: |
           echo "api-validator: $(git -C api-validator-dotnet rev-parse HEAD) $(git -C api-validator-dotnet log -1 --format=%s)"
@@ -303,6 +311,11 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: ${{ env.PYTHON_VERSION }}
+      - name: Setup Node
+        if: matrix.needs_appium == true
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
       - name: Setup Chrome
         if: matrix.needs_chrome == true
         uses: browser-actions/setup-chrome@v1
@@ -316,6 +329,23 @@ jobs:
           echo "SELENIDE_CHROME_BASE=${CHROME_BASE}" >> $GITHUB_ENV
           echo "SELENIDE_OPTS=-Dselenide.headless=true -Dchromeoptions.args=${CHROME_ARGS},--user-data-dir=${CHROME_BASE}-run1" >> $GITHUB_ENV
           echo "SELENIDE_OPTS_MODE2=-Dselenide.headless=true -Dchromeoptions.args=${CHROME_ARGS},--user-data-dir=${CHROME_BASE}-run2" >> $GITHUB_ENV
+      - name: Setup Appium Server
+        if: matrix.needs_appium == true
+        run: |
+          npm i -g appium
+          appium driver install chromium
+          nohup appium --address 127.0.0.1 --port 4723 > appium.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:4723/status >/dev/null; then
+              echo "Appium is ready"
+              break
+            fi
+            sleep 1
+          done
+          curl -sf http://127.0.0.1:4723/status || (cat appium.log; exit 1)
+          echo "APPIUM_URL=http://127.0.0.1:4723" >> $GITHUB_ENV
+          echo "APPIUM_CHROME_ARGS=--headless=new --no-sandbox --disable-dev-shm-usage --disable-gpu --remote-allow-origins=*" >> $GITHUB_ENV
+
       - name: Configure Maven Central mirror
         run: |
           mkdir -p "$HOME/.gradle"
@@ -673,6 +703,7 @@ jobs:
             gradle-junit6) FF=gradle-junit6 ;;
             gradle-testng) FF=gradle-testng ;;
             selenide*) FF=gradle-junit5 ;;
+            appium*) FF=gradle-junit5 ;;
             serenity*) FF=gradle-cucumber ;;
             cucumber*) FF=gradle-cucumber ;;
             *) echo "Unknown project for filter_framework: $PN" >&2; exit 1 ;;

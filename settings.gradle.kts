@@ -11,6 +11,7 @@ include("testit-adapter-cucumber7")
 include("testit-adapter-cucumber8")
 include("testit-adapter-jbehave")
 include("testit-adapter-selenide")
+include("testit-adapter-appium")
 
 pluginManagement {
     repositories {

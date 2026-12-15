@@ -88,6 +88,7 @@ Supported test frameworks :
  9. [Cucumber8](https://github.com/testit-tms/adapters-java/tree/main/testit-adapter-cucumber8)
  10. [JBehave](https://github.com/testit-tms/adapters-java/tree/main/testit-adapter-jbehave)
  11. [Selenide](https://github.com/testit-tms/adapters-java/tree/main/testit-adapter-selenide)
+ 12. [Appium](https://github.com/testit-tms/adapters-java/tree/main/testit-adapter-appium)
 
 
 ## What's new in 3.0.0?

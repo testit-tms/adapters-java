@@ -94,6 +94,7 @@ The following modules will be published:
 10. `testit-adapter-cucumber8` - Cucumber 8 adapter
 11. `testit-adapter-jbehave` - JBehave adapter
 12. `testit-adapter-selenide` - Selenide adapter
+13. `testit-adapter-appium` - Appium companion adapter
 
 ## Troubleshooting
 
