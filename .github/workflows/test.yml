@@ -203,7 +203,6 @@ jobs:
     timeout-minutes: 40
     strategy:
       fail-fast: false
-      max-parallel: 8
       matrix:
         include:
           - project_name: gradle-junit4
@@ -263,6 +262,7 @@ jobs:
             needs_chrome: true
             wi_rewrite_files: java-examples/selenide-gradle-junit5/src/test/java/ru/testit/samples/ExampleTests.java
           - project_name: appium-gradle-junit5
+            java_version: 11
             needs_appium: true
             wi_rewrite_files: java-examples/appium-gradle-junit5/src/test/java/ru/testit/samples/ExampleTests.java
           - project_name: serenity2-gradle-junit4
