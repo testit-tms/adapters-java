@@ -117,8 +117,9 @@ jobs:
           EOF
       - name: Install adapters to Maven Local
         run: |
+          # -PciPublishGroup: publish under JitPack GAV so java-examples resolve mavenLocal
           for attempt in 1 2 3; do
-            if ./gradlew --no-daemon -DdisableSign=true publishToMavenLocal; then
+            if ./gradlew --no-daemon -DdisableSign=true publishToMavenLocal -PciPublishGroup=com.github.testit-tms.adapters-java; then
               break
             fi
             if [ "$attempt" -eq 3 ]; then
@@ -184,7 +185,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: m2-testit
-          path: /home/runner/.m2/repository/ru/testit
+          path: /home/runner/.m2/repository/com/github/testit-tms/adapters-java
           if-no-files-found: error
           retention-days: 1
       - name: Upload Gradle modules cache
@@ -376,7 +377,7 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: m2-testit
-          path: /home/runner/.m2/repository/ru/testit
+          path: /home/runner/.m2/repository/com/github/testit-tms/adapters-java
       - name: Download Gradle modules cache
         uses: actions/download-artifact@v4
         with:
