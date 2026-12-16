@@ -434,14 +434,35 @@ jobs:
           wget -O .caches/syncstorage-linux-amd64 \
           "https://github.com/testit-tms/sync-storage-public/releases/download/${SYNC_STORAGE_VERSION}/syncstorage-${SYNC_STORAGE_VERSION}-linux_amd64"
           chmod +x .caches/syncstorage-linux-amd64
-          nohup .caches/syncstorage-linux-amd64 --testRunId ${{ env.TMS_TEST_RUN_ID }} --port 49152 \
-          --baseURL ${{ env.TMS_URL }} --privateToken ${{ env.TMS_PRIVATE_TOKEN }}  > service.log 2>&1 & 
-          
+
+          pkill -f 'syncstorage-linux-amd64' || true
+          fuser -k 49152/tcp 2>/dev/null || true
           sleep 1
-          
-          curl -sf --connect-timeout 2 --max-time 3 http://127.0.0.1:49152/health >/dev/null \
-            && echo "sync-storage health: ok" \
-            || echo "sync-storage health: not ready yet"
+          SS_READY=0
+          for attempt in 1 2 3; do
+            nohup .caches/syncstorage-linux-amd64 --testRunId ${{ env.TMS_TEST_RUN_ID }} --port 49152 \
+            --baseURL ${{ env.TMS_URL }} --privateToken ${{ env.TMS_PRIVATE_TOKEN }}  > service.log 2>&1 &
+            for i in 1 2 3 4 5 6 7 8 9 10; do
+              if curl -sf http://127.0.0.1:49152/health | grep -q "${{ env.TMS_TEST_RUN_ID }}"; then
+                SS_READY=1
+                break
+              fi
+              sleep 1
+            done
+            if [ "$SS_READY" -eq 1 ]; then
+              break
+            fi
+            echo "WARN: sync-storage health failed on attempt ${attempt}, retrying..." >&2
+            pkill -f 'syncstorage-linux-amd64' || true
+            fuser -k 49152/tcp 2>/dev/null || true
+            sleep 1
+          done
+          curl -v http://127.0.0.1:49152/health || true
+          if [ "$SS_READY" -ne 1 ]; then
+            echo "ERROR: sync-storage not healthy on :49152 with testRunId ${{ env.TMS_TEST_RUN_ID }}" >&2
+            cat service.log || true
+            exit 1
+          fi
 
           if [ -n "${SELENIDE_CHROME_BASE:-}" ]; then
             pkill -f chromedriver || true
@@ -451,41 +472,14 @@ jobs:
           fi
 
           chmod +x ./gradlew
-          for attempt in 1 2 3; do
-            if ./gradlew testClasses --no-daemon; then
-              break
-            fi
-            if [ "$attempt" -eq 3 ]; then
-              echo "gradle resolve (testClasses) failed after 3 attempts" >&2
-              exit 1
-            fi
-            sleep_secs=$((attempt * 20 + RANDOM % 30))
-            echo "gradle resolve failed (attempt $attempt); retrying in ${sleep_secs}s..."
-            sleep "$sleep_secs"
-          done
           ./gradlew test --no-daemon ${SELENIDE_OPTS:-} -DtmsUrl=${{ env.TMS_URL }} -DtmsPrivateToken=${{ env.TMS_PRIVATE_TOKEN }} \
           -DtmsProjectId=${{ env.TMS_PROJECT_ID }} -DtmsConfigurationId=${{ env.TMS_CONFIGURATION_ID }} \
           -DtmsAdapterMode=${{ env.TMS_ADAPTER_MODE }} -DtmsTestRunId=${{ env.TMS_TEST_RUN_ID }} \
           -DtmsCertValidation=${{ env.TMS_CERT_VALIDATION }} || true # ignore error code
 
           sleep 1
-
-          # SS may already exit after Work X ("no active workers") РІР‚вЂќ Connection refused is success, not a failure.
-          if curl -sf --connect-timeout 2 --max-time 3 http://127.0.0.1:49152/health >/dev/null; then
-            curl -sf --max-time 300 \
-              "http://127.0.0.1:49152/wait-completion?testRunId=${{ env.TMS_TEST_RUN_ID }}" \
-              && echo "wait-completion: ok" \
-              || echo "wait-completion: sync-storage closed during wait"
-          else
-            if grep -q "Work X completed successfully" service.log 2>/dev/null; then
-              echo "sync-storage already stopped РІР‚вЂќ Work X marker found in service.log"
-            else
-              echo "WARNING: sync-storage stopped without Work X success marker"
-            fi
-          fi
-          
+          curl -v "http://127.0.0.1:49152/wait-completion?testRunId=${{ env.TMS_TEST_RUN_ID }}" --max-time 100 || true
           cat service.log
-          # cat /home/runner/work/adapters-java/adapters-java/java-examples/gradle-junit5/build/.caches/shutdown.log
       - name: Validate
         run: |
           dotnet test --configuration Debug --no-build --filter "FullyQualifiedName!~ClearProjectAutoTests&FullyQualifiedName!~EnsureCi&FullyQualifiedName!~CleanupCi&FullyQualifiedName!~DeleteCi" --logger:"console;verbosity=detailed" api-validator-dotnet
@@ -497,24 +491,39 @@ jobs:
           echo "TMS_TEST_RUN_ID=$(<${{ env.TEMP_FILE }})" >> $GITHUB_ENV
 
       - name: Test importRealtime=true
-        timeout-minutes: 20
         run: |
           export TMS_IMPORT_REALTIME=true
           cd java-examples/${{ matrix.project_name }}
 
           SYNC_STORAGE_BIN=".caches/syncstorage-linux-amd64"
-          pkill -f "syncstorage.*--port 49152" || true
-          pkill -f "syncstorage-linux-amd64" || true
+          pkill -f 'syncstorage-linux-amd64' || true
+          fuser -k 49152/tcp 2>/dev/null || true
           sleep 1
-
-          nohup "$SYNC_STORAGE_BIN" --testRunId ${{ env.TMS_TEST_RUN_ID }} --port 49152 \
-          --baseURL ${{ env.TMS_URL }} --privateToken ${{ env.TMS_PRIVATE_TOKEN }}  > service.log 2>&1 & 
-          
-          sleep 1
-          
-          curl -sf --connect-timeout 2 --max-time 3 http://127.0.0.1:49152/health >/dev/null \
-            && echo "sync-storage health: ok" \
-            || echo "sync-storage health: not ready yet"
+          SS_READY=0
+          for attempt in 1 2 3; do
+            nohup "$SYNC_STORAGE_BIN" --testRunId ${{ env.TMS_TEST_RUN_ID }} --port 49152 \
+            --baseURL ${{ env.TMS_URL }} --privateToken ${{ env.TMS_PRIVATE_TOKEN }}  > service.log 2>&1 &
+            for i in 1 2 3 4 5 6 7 8 9 10; do
+              if curl -sf http://127.0.0.1:49152/health | grep -q "${{ env.TMS_TEST_RUN_ID }}"; then
+                SS_READY=1
+                break
+              fi
+              sleep 1
+            done
+            if [ "$SS_READY" -eq 1 ]; then
+              break
+            fi
+            echo "WARN: sync-storage health failed on attempt ${attempt}, retrying..." >&2
+            pkill -f 'syncstorage-linux-amd64' || true
+            fuser -k 49152/tcp 2>/dev/null || true
+            sleep 1
+          done
+          curl -v http://127.0.0.1:49152/health || true
+          if [ "$SS_READY" -ne 1 ]; then
+            echo "ERROR: sync-storage not healthy on :49152 with testRunId ${{ env.TMS_TEST_RUN_ID }}" >&2
+            cat service.log || true
+            exit 1
+          fi
 
           if [ -n "${SELENIDE_CHROME_BASE:-}" ]; then
             pkill -f chromedriver || true
@@ -524,38 +533,13 @@ jobs:
           fi
 
           chmod +x ./gradlew
-          for attempt in 1 2 3; do
-            if ./gradlew testClasses --no-daemon; then
-              break
-            fi
-            if [ "$attempt" -eq 3 ]; then
-              echo "gradle resolve (testClasses) failed after 3 attempts" >&2
-              exit 1
-            fi
-            sleep_secs=$((attempt * 20 + RANDOM % 30))
-            echo "gradle resolve failed (attempt $attempt); retrying in ${sleep_secs}s..."
-            sleep "$sleep_secs"
-          done
           ./gradlew test --no-daemon ${SELENIDE_OPTS:-} -DtmsUrl=${{ env.TMS_URL }} -DtmsPrivateToken=${{ env.TMS_PRIVATE_TOKEN }} \
           -DtmsProjectId=${{ env.TMS_PROJECT_ID }} -DtmsConfigurationId=${{ env.TMS_CONFIGURATION_ID }} \
           -DtmsAdapterMode=${{ env.TMS_ADAPTER_MODE }} -DtmsTestRunId=${{ env.TMS_TEST_RUN_ID }} \
           -DtmsCertValidation=${{ env.TMS_CERT_VALIDATION }} || true # ignore error code
 
           sleep 1
-
-          if curl -sf --connect-timeout 2 --max-time 3 http://127.0.0.1:49152/health >/dev/null; then
-            curl -sf --max-time 300 \
-              "http://127.0.0.1:49152/wait-completion?testRunId=${{ env.TMS_TEST_RUN_ID }}" \
-              && echo "wait-completion: ok" \
-              || echo "wait-completion: sync-storage closed during wait"
-          else
-            if grep -q "Work X completed successfully" service.log 2>/dev/null; then
-              echo "sync-storage already stopped РІР‚вЂќ Work X marker found in service.log"
-            else
-              echo "WARNING: sync-storage stopped without Work X success marker"
-            fi
-          fi
-          
+          curl -v "http://127.0.0.1:49152/wait-completion?testRunId=${{ env.TMS_TEST_RUN_ID }}" --max-time 100 || true
           cat service.log
 
       - name: Validate importRealtime=true
@@ -567,6 +551,11 @@ jobs:
         run: |
           cd java-examples/${{ matrix.project_name }}
 
+          # Mode 2 creates a new test run; free the port so the adapter can spawn SS for it.
+          pkill -f 'syncstorage' || true
+          fuser -k 49152/tcp 2>/dev/null || true
+          sleep 1
+
           if [ -n "${SELENIDE_CHROME_BASE:-}" ]; then
             pkill -f chromedriver || true
             pkill -f "chrome.*--user-data-dir" || true
@@ -575,36 +564,13 @@ jobs:
           fi
           
           chmod +x ./gradlew
-          for attempt in 1 2 3; do
-            if ./gradlew testClasses --no-daemon; then
-              break
-            fi
-            if [ "$attempt" -eq 3 ]; then
-              echo "gradle resolve (testClasses) failed after 3 attempts" >&2
-              exit 1
-            fi
-            sleep_secs=$((attempt * 20 + RANDOM % 30))
-            echo "gradle resolve failed (attempt $attempt); retrying in ${sleep_secs}s..."
-            sleep "$sleep_secs"
-          done
           ./gradlew test --no-daemon ${SELENIDE_OPTS_MODE2:-${SELENIDE_OPTS:-}} -DtmsUrl=${{ env.TMS_URL }} -DtmsPrivateToken=${{ env.TMS_PRIVATE_TOKEN }} \
           -DtmsProjectId=${{ env.TMS_PROJECT_ID }} -DtmsConfigurationId=${{ env.TMS_CONFIGURATION_ID }} \
           -DtmsAdapterMode=2 \
           -DtmsCertValidation=${{ env.TMS_CERT_VALIDATION }} || true # ignore error code
 
-          # Mode 2 creates its own test run РІР‚вЂќ do not wait on the previous realtime TMS_TEST_RUN_ID.
-          if curl -sf --connect-timeout 2 --max-time 3 http://127.0.0.1:49152/health >/dev/null; then
-            curl -sf --max-time 300 \
-              "http://127.0.0.1:49152/wait-completion" \
-              && echo "wait-completion: ok" \
-              || echo "wait-completion: sync-storage closed during wait"
-          else
-            if grep -q "Work X completed successfully" service.log 2>/dev/null; then
-              echo "sync-storage already stopped РІР‚вЂќ Work X marker found in service.log"
-            else
-              echo "WARNING: sync-storage stopped without Work X success marker"
-            fi
-          fi
+          # Mode 2 creates its own test run — do not wait on the previous realtime TMS_TEST_RUN_ID.
+          curl -v "http://127.0.0.1:49152/wait-completion" --max-time 100 || true
 
       - name: Validate Again
         run: |
@@ -632,17 +598,34 @@ jobs:
           cd java-examples/${{ matrix.project_name }}
 
           SYNC_STORAGE_BIN=".caches/syncstorage-linux-amd64"
-          pkill -f "syncstorage.*--port 49152" || true
-          pkill -f "syncstorage-linux-amd64" || true
+          pkill -f 'syncstorage-linux-amd64' || true
+          fuser -k 49152/tcp 2>/dev/null || true
           sleep 1
-
-          nohup "$SYNC_STORAGE_BIN" --testRunId ${{ env.TMS_TEST_RUN_ID }} --port 49152 \
-          --baseURL ${{ env.TMS_URL }} --privateToken ${{ env.TMS_PRIVATE_TOKEN }}  > service.log 2>&1 &
-
-          sleep 1
-          curl -sf --connect-timeout 2 --max-time 3 http://127.0.0.1:49152/health >/dev/null \
-            && echo "sync-storage health: ok" \
-            || echo "sync-storage health: not ready yet"
+          SS_READY=0
+          for attempt in 1 2 3; do
+            nohup "$SYNC_STORAGE_BIN" --testRunId ${{ env.TMS_TEST_RUN_ID }} --port 49152 \
+            --baseURL ${{ env.TMS_URL }} --privateToken ${{ env.TMS_PRIVATE_TOKEN }}  > service.log 2>&1 &
+            for i in 1 2 3 4 5 6 7 8 9 10; do
+              if curl -sf http://127.0.0.1:49152/health | grep -q "${{ env.TMS_TEST_RUN_ID }}"; then
+                SS_READY=1
+                break
+              fi
+              sleep 1
+            done
+            if [ "$SS_READY" -eq 1 ]; then
+              break
+            fi
+            echo "WARN: sync-storage health failed on attempt ${attempt}, retrying..." >&2
+            pkill -f 'syncstorage-linux-amd64' || true
+            fuser -k 49152/tcp 2>/dev/null || true
+            sleep 1
+          done
+          curl -v http://127.0.0.1:49152/health || true
+          if [ "$SS_READY" -ne 1 ]; then
+            echo "ERROR: sync-storage not healthy on :49152 with testRunId ${{ env.TMS_TEST_RUN_ID }}" >&2
+            cat service.log || true
+            exit 1
+          fi
 
           if [ -n "${SELENIDE_CHROME_BASE:-}" ]; then
             pkill -f chromedriver || true
@@ -652,37 +635,14 @@ jobs:
           fi
 
           chmod +x ./gradlew
-          for attempt in 1 2 3; do
-            if ./gradlew testClasses --no-daemon; then
-              break
-            fi
-            if [ "$attempt" -eq 3 ]; then
-              echo "gradle resolve (testClasses) failed after 3 attempts" >&2
-              exit 1
-            fi
-            sleep_secs=$((attempt * 20 + RANDOM % 30))
-            echo "gradle resolve failed (attempt $attempt); retrying in ${sleep_secs}s..."
-            sleep "$sleep_secs"
-          done
-          # Full suite РІР‚вЂќ adapter keeps only tests present in the filled run
+          # Full suite — adapter keeps only tests present in the filled run
           ./gradlew test --no-daemon ${SELENIDE_OPTS:-} -DtmsUrl=${{ env.TMS_URL }} -DtmsPrivateToken=${{ env.TMS_PRIVATE_TOKEN }} \
           -DtmsProjectId=${{ env.TMS_PROJECT_ID }} -DtmsConfigurationId=${{ env.TMS_CONFIGURATION_ID }} \
           -DtmsAdapterMode=0 -DtmsTestRunId=${{ env.TMS_TEST_RUN_ID }} \
           -DtmsCertValidation=${{ env.TMS_CERT_VALIDATION }} || true
 
           sleep 1
-          if curl -sf --connect-timeout 2 --max-time 3 http://127.0.0.1:49152/health >/dev/null; then
-            curl -sf --max-time 300 \
-              "http://127.0.0.1:49152/wait-completion?testRunId=${{ env.TMS_TEST_RUN_ID }}" \
-              && echo "wait-completion: ok" \
-              || echo "wait-completion: sync-storage closed during wait"
-          else
-            if grep -q "Work X completed successfully" service.log 2>/dev/null; then
-              echo "sync-storage already stopped РІР‚вЂќ Work X marker found in service.log"
-            else
-              echo "WARNING: sync-storage stopped without Work X success marker"
-            fi
-          fi
+          curl -v "http://127.0.0.1:49152/wait-completion?testRunId=${{ env.TMS_TEST_RUN_ID }}" --max-time 100 || true
           cat service.log
 
       - name: Validate Mode 0
@@ -690,7 +650,7 @@ jobs:
           export TMS_EXPECTED_EXTERNAL_IDS_FILE="${GITHUB_WORKSPACE}/${{ env.SUBSET_IDS_FILE }}"
           dotnet test --configuration Debug --no-build --filter "FullyQualifiedName!~ClearProjectAutoTests&FullyQualifiedName!~EnsureCi&FullyQualifiedName!~CleanupCi&FullyQualifiedName!~DeleteCi" --logger:"console;verbosity=detailed" api-validator-dotnet
 
-      # --- autotests_filter + mode 1 (skip jbehave РІР‚вЂќ no FilterFactory) ---
+      # --- autotests_filter + mode 1 (skip jbehave — no FilterFactory) ---
       - name: Create filled TestRun Filter
         if: ${{ !startsWith(matrix.project_name, 'jbehave') }}
         run: |
@@ -734,17 +694,34 @@ jobs:
           cd java-examples/${{ matrix.project_name }}
 
           SYNC_STORAGE_BIN=".caches/syncstorage-linux-amd64"
-          pkill -f "syncstorage.*--port 49152" || true
-          pkill -f "syncstorage-linux-amd64" || true
+          pkill -f 'syncstorage-linux-amd64' || true
+          fuser -k 49152/tcp 2>/dev/null || true
           sleep 1
-
-          nohup "$SYNC_STORAGE_BIN" --testRunId ${{ env.TMS_TEST_RUN_ID }} --port 49152 \
-          --baseURL ${{ env.TMS_URL }} --privateToken ${{ env.TMS_PRIVATE_TOKEN }}  > service.log 2>&1 &
-
-          sleep 1
-          curl -sf --connect-timeout 2 --max-time 3 http://127.0.0.1:49152/health >/dev/null \
-            && echo "sync-storage health: ok" \
-            || echo "sync-storage health: not ready yet"
+          SS_READY=0
+          for attempt in 1 2 3; do
+            nohup "$SYNC_STORAGE_BIN" --testRunId ${{ env.TMS_TEST_RUN_ID }} --port 49152 \
+            --baseURL ${{ env.TMS_URL }} --privateToken ${{ env.TMS_PRIVATE_TOKEN }}  > service.log 2>&1 &
+            for i in 1 2 3 4 5 6 7 8 9 10; do
+              if curl -sf http://127.0.0.1:49152/health | grep -q "${{ env.TMS_TEST_RUN_ID }}"; then
+                SS_READY=1
+                break
+              fi
+              sleep 1
+            done
+            if [ "$SS_READY" -eq 1 ]; then
+              break
+            fi
+            echo "WARN: sync-storage health failed on attempt ${attempt}, retrying..." >&2
+            pkill -f 'syncstorage-linux-amd64' || true
+            fuser -k 49152/tcp 2>/dev/null || true
+            sleep 1
+          done
+          curl -v http://127.0.0.1:49152/health || true
+          if [ "$SS_READY" -ne 1 ]; then
+            echo "ERROR: sync-storage not healthy on :49152 with testRunId ${{ env.TMS_TEST_RUN_ID }}" >&2
+            cat service.log || true
+            exit 1
+          fi
 
           FILTER="$(cat ../../${{ env.FILTER_FILE }})"
 
@@ -756,18 +733,6 @@ jobs:
           fi
 
           chmod +x ./gradlew
-          for attempt in 1 2 3; do
-            if ./gradlew testClasses --no-daemon; then
-              break
-            fi
-            if [ "$attempt" -eq 3 ]; then
-              echo "gradle resolve (testClasses) failed after 3 attempts" >&2
-              exit 1
-            fi
-            sleep_secs=$((attempt * 20 + RANDOM % 30))
-            echo "gradle resolve failed (attempt $attempt); retrying in ${sleep_secs}s..."
-            sleep "$sleep_secs"
-          done
           if [[ "${{ env.FILTER_FRAMEWORK }}" == "gradle-cucumber" ]]; then
             ./gradlew test --no-daemon ${SELENIDE_OPTS:-} -DtmsUrl=${{ env.TMS_URL }} -DtmsPrivateToken=${{ env.TMS_PRIVATE_TOKEN }} \
             -DtmsProjectId=${{ env.TMS_PROJECT_ID }} -DtmsConfigurationId=${{ env.TMS_CONFIGURATION_ID }} \
@@ -784,18 +749,7 @@ jobs:
           fi
 
           sleep 1
-          if curl -sf --connect-timeout 2 --max-time 3 http://127.0.0.1:49152/health >/dev/null; then
-            curl -sf --max-time 300 \
-              "http://127.0.0.1:49152/wait-completion?testRunId=${{ env.TMS_TEST_RUN_ID }}" \
-              && echo "wait-completion: ok" \
-              || echo "wait-completion: sync-storage closed during wait"
-          else
-            if grep -q "Work X completed successfully" service.log 2>/dev/null; then
-              echo "sync-storage already stopped РІР‚вЂќ Work X marker found in service.log"
-            else
-              echo "WARNING: sync-storage stopped without Work X success marker"
-            fi
-          fi
+          curl -v "http://127.0.0.1:49152/wait-completion?testRunId=${{ env.TMS_TEST_RUN_ID }}" --max-time 100 || true
           cat service.log
 
       - name: Validate Filter
