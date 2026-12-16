@@ -203,6 +203,7 @@ jobs:
     timeout-minutes: 40
     strategy:
       fail-fast: false
+      max-parallel: 8
       matrix:
         include:
           - project_name: gradle-junit4
@@ -417,7 +418,18 @@ jobs:
         env:
           TMS_TEST_RUN_ID: skip
         run: |
-          dotnet test --configuration Debug --no-build --filter "FullyQualifiedName~ClearProjectAutoTests" --logger:"console;verbosity=detailed" api-validator-dotnet
+          for attempt in 1 2 3; do
+            if dotnet test --configuration Debug --no-build --filter "FullyQualifiedName~ClearProjectAutoTests" --logger:"console;verbosity=detailed" api-validator-dotnet; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo "ClearProjectAutoTests failed after 3 attempts" >&2
+              exit 1
+            fi
+            sleep_secs=$((attempt * 20 + RANDOM % 30))
+            echo "ClearProjectAutoTests failed (attempt $attempt); retrying in ${sleep_secs}s..."
+            sleep "$sleep_secs"
+          done
 
       - name: Create TestRun
         run: |
