@@ -21,6 +21,7 @@ import java.util.stream.Stream;
 public class BaseCucumber4Listener implements ConcurrentEventListener {
     private static final Logger log = LoggerFactory.getLogger(BaseCucumber4Listener.class);
     private static final Set<String> MAIN_UUIDS_PENDING_FINALIZE = ConcurrentHashMap.newKeySet();
+    private static final Set<String> CLASS_UUIDS_PENDING_FINALIZE = ConcurrentHashMap.newKeySet();
     private final AdapterManager adapterManager;
 
     private final ThreadLocal<String> launcherUUID = ThreadLocal.withInitial(() -> UUID.randomUUID().toString());
@@ -73,10 +74,15 @@ public class BaseCucumber4Listener implements ConcurrentEventListener {
 
     public void handleTestRunStartedHandler(TestRunStarted event) {
         MAIN_UUIDS_PENDING_FINALIZE.clear();
+        CLASS_UUIDS_PENDING_FINALIZE.clear();
         adapterManager.startTests();
     }
 
     public void handleTestRunFinishedHandler(TestRunFinished event) {
+        for (String uuid : new ArrayList<>(CLASS_UUIDS_PENDING_FINALIZE)) {
+            adapterManager.stopClassContainer(uuid);
+        }
+        CLASS_UUIDS_PENDING_FINALIZE.clear();
         for (String uuid : new ArrayList<>(MAIN_UUIDS_PENDING_FINALIZE)) {
             adapterManager.stopMainContainer(uuid);
         }
@@ -88,16 +94,18 @@ public class BaseCucumber4Listener implements ConcurrentEventListener {
     }
 
     public void testStarted(final TestCaseStarted event) {
-        final MainContainer mainContainer = new MainContainer()
-                .setUuid(launcherUUID.get());
+        final String mainUuid = launcherUUID.get();
+        final String classUuid = classUUID.get();
 
-        adapterManager.startMainContainer(mainContainer);
-        MAIN_UUIDS_PENDING_FINALIZE.add(launcherUUID.get());
+        if (MAIN_UUIDS_PENDING_FINALIZE.add(mainUuid)) {
+            final MainContainer mainContainer = new MainContainer().setUuid(mainUuid);
+            adapterManager.startMainContainer(mainContainer);
+        }
 
-        final ClassContainer classContainer = new ClassContainer()
-                .setUuid(classUUID.get());
-
-        adapterManager.startClassContainer(launcherUUID.get(), classContainer);
+        if (CLASS_UUIDS_PENDING_FINALIZE.add(classUuid)) {
+            final ClassContainer classContainer = new ClassContainer().setUuid(classUuid);
+            adapterManager.startClassContainer(mainUuid, classContainer);
+        }
 
         currentFeatureFile.set(event.testCase.getUri());
         currentFeature.set(scenarioParser.getFeature(currentFeatureFile.get()));
@@ -197,7 +205,6 @@ public class BaseCucumber4Listener implements ConcurrentEventListener {
             );
         }
         adapterManager.stopTestCase(uuid);
-        adapterManager.stopClassContainer(classUUID.get());
     }
 
     public void stepStarted(final TestStepStarted event) {
