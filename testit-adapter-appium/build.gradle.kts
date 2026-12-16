@@ -6,6 +6,11 @@ plugins {
     java
 }
 
+if (!JavaVersion.current().isCompatibleWith(JavaVersion.VERSION_11)) {
+    logger.warn("Skipping testit-adapter-appium: requires Java 11+, current is ${JavaVersion.current()}")
+    tasks.configureEach { enabled = false }
+}
+
 val seleniumVersion = "4.1.4"
 val appiumJavaClientVersion = "9.3.0"
 val mockitoVersion = "4.4.0"
