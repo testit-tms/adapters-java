@@ -11,7 +11,9 @@ repositories {
     mavenCentral()
 }
 
-group = "ru.testit"
+// CI: -PciPublishGroup=com.github.testit-tms.adapters-java → mavenLocal under JitPack GAV
+val publishGroup = (findProperty("ciPublishGroup") as String?) ?: "ru.testit"
+group = publishGroup
 
 tasks.withType(JavaCompile::class.java).configureEach {
     sourceCompatibility = "1.8"
@@ -22,7 +24,7 @@ tasks.withType(JavaCompile::class.java).configureEach {
 }
 
 configure(subprojects) {
-    group = "ru.testit"
+    group = publishGroup
     version = version
 
     apply(plugin = "signing")

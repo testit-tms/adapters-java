@@ -4,7 +4,7 @@ project:
   description: TestIT Framework Java Adapters
   longDescription: |
     Java adapters for TestIT Test Management System.
-    Includes adapters for JUnit 4/5, TestNG, Cucumber, JBehave, and Selenide.
+    Includes adapters for JUnit 4/5, TestNG, Cucumber, JBehave, Selenide, and Appium.
   authors:
     - Integration team
   license: Apache-2.0
@@ -50,6 +50,7 @@ deploy:
           - "testit-adapter-junit5/build/staging-deploy"
           - "testit-adapter-junit6/build/staging-deploy"
           - "testit-adapter-selenide/build/staging-deploy"
+          - "testit-adapter-appium/build/staging-deploy"
           - "testit-adapter-testng/build/staging-deploy"
           - "testit-java-commons/build/staging-deploy"
         retryDelay: 20
