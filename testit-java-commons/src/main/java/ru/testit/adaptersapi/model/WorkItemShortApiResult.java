@@ -28,7 +28,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.openapitools.jackson.nullable.JsonNullable;
-import ru.testit.adaptersapi.model.IterationApiResult;
 import ru.testit.adaptersapi.model.LinkShortApiResult;
 import ru.testit.adaptersapi.model.WorkItemPriorityModel;
 import ru.testit.adaptersapi.model.WorkItemSourceTypeModel;
@@ -57,7 +56,6 @@ import ru.testit.adaptersapi.invoker.JSON;
   WorkItemShortApiResult.JSON_PROPERTY_PRIORITY,
   WorkItemShortApiResult.JSON_PROPERTY_SOURCE_TYPE,
   WorkItemShortApiResult.JSON_PROPERTY_IS_DELETED,
-  WorkItemShortApiResult.JSON_PROPERTY_ITERATIONS,
   WorkItemShortApiResult.JSON_PROPERTY_LINKS,
   WorkItemShortApiResult.JSON_PROPERTY_ATTRIBUTES,
   WorkItemShortApiResult.JSON_PROPERTY_TAG_NAMES
@@ -115,10 +113,6 @@ public class WorkItemShortApiResult {
   public static final String JSON_PROPERTY_IS_DELETED = "isDeleted";
   @jakarta.annotation.Nonnull
   private Boolean isDeleted;
-
-  public static final String JSON_PROPERTY_ITERATIONS = "iterations";
-  @jakarta.annotation.Nonnull
-  private List<IterationApiResult> iterations = new ArrayList<>();
 
   public static final String JSON_PROPERTY_LINKS = "links";
   @jakarta.annotation.Nonnull
@@ -458,39 +452,6 @@ public class WorkItemShortApiResult {
   }
 
 
-  public WorkItemShortApiResult iterations(@jakarta.annotation.Nonnull List<IterationApiResult> iterations) {
-    this.iterations = iterations;
-    return this;
-  }
-
-  public WorkItemShortApiResult addIterationsItem(IterationApiResult iterationsItem) {
-    if (this.iterations == null) {
-      this.iterations = new ArrayList<>();
-    }
-    this.iterations.add(iterationsItem);
-    return this;
-  }
-
-  /**
-   * Set of iterations related to Work Item
-   * @return iterations
-   */
-  @jakarta.annotation.Nonnull
-  @JsonProperty(JSON_PROPERTY_ITERATIONS)
-  @JsonInclude(value = JsonInclude.Include.ALWAYS)
-
-  public List<IterationApiResult> getIterations() {
-    return iterations;
-  }
-
-
-  @JsonProperty(JSON_PROPERTY_ITERATIONS)
-  @JsonInclude(value = JsonInclude.Include.ALWAYS)
-  public void setIterations(@jakarta.annotation.Nonnull List<IterationApiResult> iterations) {
-    this.iterations = iterations;
-  }
-
-
   public WorkItemShortApiResult links(@jakarta.annotation.Nonnull List<LinkShortApiResult> links) {
     this.links = links;
     return this;
@@ -639,7 +600,6 @@ public class WorkItemShortApiResult {
         Objects.equals(this.priority, workItemShortApiResult.priority) &&
         Objects.equals(this.sourceType, workItemShortApiResult.sourceType) &&
         Objects.equals(this.isDeleted, workItemShortApiResult.isDeleted) &&
-        Objects.equals(this.iterations, workItemShortApiResult.iterations) &&
         Objects.equals(this.links, workItemShortApiResult.links) &&
         equalsNullable(this.attributes, workItemShortApiResult.attributes) &&
         equalsNullable(this.tagNames, workItemShortApiResult.tagNames);
@@ -651,7 +611,7 @@ public class WorkItemShortApiResult {
 
   @Override
   public int hashCode() {
-    return Objects.hash(id, name, entityTypeName, projectId, sectionId, sectionName, isAutomated, globalId, duration, state, priority, sourceType, isDeleted, iterations, links, hashCodeNullable(attributes), hashCodeNullable(tagNames));
+    return Objects.hash(id, name, entityTypeName, projectId, sectionId, sectionName, isAutomated, globalId, duration, state, priority, sourceType, isDeleted, links, hashCodeNullable(attributes), hashCodeNullable(tagNames));
   }
 
   private static <T> int hashCodeNullable(JsonNullable<T> a) {
@@ -678,7 +638,6 @@ public class WorkItemShortApiResult {
     sb.append("    priority: ").append(toIndentedString(priority)).append("\n");
     sb.append("    sourceType: ").append(toIndentedString(sourceType)).append("\n");
     sb.append("    isDeleted: ").append(toIndentedString(isDeleted)).append("\n");
-    sb.append("    iterations: ").append(toIndentedString(iterations)).append("\n");
     sb.append("    links: ").append(toIndentedString(links)).append("\n");
     sb.append("    attributes: ").append(toIndentedString(attributes)).append("\n");
     sb.append("    tagNames: ").append(toIndentedString(tagNames)).append("\n");

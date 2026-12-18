@@ -8,6 +8,7 @@ import ru.testit.adaptersapi.invoker.Pair;
 
 import jakarta.ws.rs.core.GenericType;
 
+import ru.testit.adaptersapi.model.ConfigurationApiResult;
 import ru.testit.adaptersapi.model.ConfigurationFilterModel;
 import ru.testit.adaptersapi.model.ConfigurationModel;
 import ru.testit.adaptersapi.model.ProblemDetails;
@@ -49,6 +50,66 @@ public class ConfigurationsApi {
     this.apiClient = apiClient;
   }
 
+  /**
+   * Get configuration by internal or global ID
+   * 
+   * @param id Internal (UUID) or global (integer) identifier (required)
+   * @return ConfigurationApiResult
+   * @throws ApiException if fails to make API call
+   * @http.response.details
+     <table border="1">
+       <caption>Response Details</caption>
+       <tr><td> Status Code </td><td> Description </td><td> Response Headers </td></tr>
+       <tr><td> 200 </td><td> OK </td><td>  -  </td></tr>
+       <tr><td> 400 </td><td> Bad Request </td><td>  -  </td></tr>
+       <tr><td> 401 </td><td> Unauthorized </td><td>  -  </td></tr>
+       <tr><td> 403 </td><td> Forbidden </td><td>  -  </td></tr>
+       <tr><td> 404 </td><td> Not Found </td><td>  -  </td></tr>
+       <tr><td> 409 </td><td> Conflict </td><td>  -  </td></tr>
+       <tr><td> 422 </td><td> Unprocessable Entity </td><td>  -  </td></tr>
+     </table>
+   */
+  public ConfigurationApiResult adaptersConfigurationsIdGet(String id) throws ApiException {
+    return adaptersConfigurationsIdGetWithHttpInfo(id).getData();
+  }
+
+  /**
+   * Get configuration by internal or global ID
+   * 
+   * @param id Internal (UUID) or global (integer) identifier (required)
+   * @return ApiResponse&lt;ConfigurationApiResult&gt;
+   * @throws ApiException if fails to make API call
+   * @http.response.details
+     <table border="1">
+       <caption>Response Details</caption>
+       <tr><td> Status Code </td><td> Description </td><td> Response Headers </td></tr>
+       <tr><td> 200 </td><td> OK </td><td>  -  </td></tr>
+       <tr><td> 400 </td><td> Bad Request </td><td>  -  </td></tr>
+       <tr><td> 401 </td><td> Unauthorized </td><td>  -  </td></tr>
+       <tr><td> 403 </td><td> Forbidden </td><td>  -  </td></tr>
+       <tr><td> 404 </td><td> Not Found </td><td>  -  </td></tr>
+       <tr><td> 409 </td><td> Conflict </td><td>  -  </td></tr>
+       <tr><td> 422 </td><td> Unprocessable Entity </td><td>  -  </td></tr>
+     </table>
+   */
+  public ApiResponse<ConfigurationApiResult> adaptersConfigurationsIdGetWithHttpInfo(String id) throws ApiException {
+    // Check required parameters
+    if (id == null) {
+      throw new ApiException(400, "Missing the required parameter 'id' when calling adaptersConfigurationsIdGet");
+    }
+
+    // Path parameters
+    String localVarPath = "/adapters/configurations/{id}"
+            .replaceAll("\\{id}", apiClient.escapeString(id.toString()));
+
+    String localVarAccept = apiClient.selectHeaderAccept("application/json");
+    String localVarContentType = apiClient.selectHeaderContentType();
+    String[] localVarAuthNames = new String[] {"PrivateToken", "Cookies"};
+    GenericType<ConfigurationApiResult> localVarReturnType = new GenericType<ConfigurationApiResult>() {};
+    return apiClient.invokeAPI("ConfigurationsApi.adaptersConfigurationsIdGet", localVarPath, "GET", new ArrayList<>(), null,
+                               new LinkedHashMap<>(), new LinkedHashMap<>(), new LinkedHashMap<>(), localVarAccept, localVarContentType,
+                               localVarAuthNames, localVarReturnType, false);
+  }
   /**
    * Search for configurations
    * 
@@ -113,7 +174,7 @@ public class ConfigurationsApi {
 
     String localVarAccept = apiClient.selectHeaderAccept("application/json");
     String localVarContentType = apiClient.selectHeaderContentType("application/json");
-    String[] localVarAuthNames = new String[] {"PrivateToken", "Identity.Application"};
+    String[] localVarAuthNames = new String[] {"PrivateToken", "Cookies"};
     GenericType<List<ConfigurationModel>> localVarReturnType = new GenericType<List<ConfigurationModel>>() {};
     return apiClient.invokeAPI("ConfigurationsApi.adaptersConfigurationsSearchPost", "/adapters/configurations/search", "POST", localVarQueryParams, configurationFilterModel,
                                new LinkedHashMap<>(), new LinkedHashMap<>(), new LinkedHashMap<>(), localVarAccept, localVarContentType,

@@ -53,7 +53,7 @@ public class LayerApiModel {
   }
 
   /**
-   * Name of the test pyramid layer.              Available layers:              * Unit * Component * API * UI * E2E * Contract
+   * Name of the test pyramid layer.                Available layers:                * Unit  * Component  * API  * UI  * E2E  * Contract
    * @return name
    */
   @jakarta.annotation.Nonnull
