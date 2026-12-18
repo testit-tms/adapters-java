@@ -42,7 +42,8 @@ import ru.testit.adaptersapi.invoker.JSON;
 @jakarta.annotation.Generated(value = "org.openapitools.codegen.languages.JavaClientCodegen", comments = "Generator version: 7.11.0")
 public class Operation {
   public static final String JSON_PROPERTY_VALUE = "value";
-  private JsonNullable<Object> value = JsonNullable.<Object>of(null);
+  @jakarta.annotation.Nullable
+  private Object value = null;
 
   public static final String JSON_PROPERTY_PATH = "path";
   private JsonNullable<String> path = JsonNullable.<String>undefined();
@@ -57,7 +58,7 @@ public class Operation {
   }
 
   public Operation value(@jakarta.annotation.Nullable Object value) {
-    this.value = JsonNullable.<Object>of(value);
+    this.value = value;
     return this;
   }
 
@@ -66,26 +67,18 @@ public class Operation {
    * @return value
    */
   @jakarta.annotation.Nullable
-  @JsonIgnore
+  @JsonProperty(JSON_PROPERTY_VALUE)
+  @JsonInclude(value = JsonInclude.Include.ALWAYS)
 
   public Object getValue() {
-        return value.orElse(null);
-  }
-
-  @JsonProperty(JSON_PROPERTY_VALUE)
-  @JsonInclude(value = JsonInclude.Include.USE_DEFAULTS)
-
-  public JsonNullable<Object> getValue_JsonNullable() {
     return value;
   }
-  
-  @JsonProperty(JSON_PROPERTY_VALUE)
-  public void setValue_JsonNullable(JsonNullable<Object> value) {
-    this.value = value;
-  }
 
+
+  @JsonProperty(JSON_PROPERTY_VALUE)
+  @JsonInclude(value = JsonInclude.Include.ALWAYS)
   public void setValue(@jakarta.annotation.Nullable Object value) {
-    this.value = JsonNullable.<Object>of(value);
+    this.value = value;
   }
 
 
@@ -200,7 +193,7 @@ public class Operation {
       return false;
     }
     Operation operation = (Operation) o;
-    return equalsNullable(this.value, operation.value) &&
+    return Objects.equals(this.value, operation.value) &&
         equalsNullable(this.path, operation.path) &&
         equalsNullable(this.op, operation.op) &&
         equalsNullable(this.from, operation.from);
@@ -212,7 +205,7 @@ public class Operation {
 
   @Override
   public int hashCode() {
-    return Objects.hash(hashCodeNullable(value), hashCodeNullable(path), hashCodeNullable(op), hashCodeNullable(from));
+    return Objects.hash(value, hashCodeNullable(path), hashCodeNullable(op), hashCodeNullable(from));
   }
 
   private static <T> int hashCodeNullable(JsonNullable<T> a) {

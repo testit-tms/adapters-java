@@ -201,7 +201,7 @@ public class CustomAttributeModel {
   }
 
   /**
-   * Collection of the attribute targets.   Defines where the attribute can be used (e.g., TestCases, AutoTestCases, TestPlans).
+   * Collection of the attribute targets.      Defines where the attribute can be used (e.g., TestCases, AutoTestCases, TestPlans).
    * @return targets
    */
   @jakarta.annotation.Nonnull

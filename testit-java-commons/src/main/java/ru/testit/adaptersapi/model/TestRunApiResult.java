@@ -152,7 +152,7 @@ public class TestRunApiResult {
   }
 
   /**
-   * Project unique identifier              This property is used to link test run with project.
+   * Project unique identifier                This property is used to link test run with project.
    * @return projectId
    */
   @jakarta.annotation.Nonnull
@@ -363,7 +363,7 @@ public class TestRunApiResult {
   }
 
   /**
-   * Test run launch source              Once launch source is specified it cannot be updated.
+   * Test run launch source                Once launch source is specified it cannot be updated.
    * @return launchSource
    */
   @jakarta.annotation.Nullable

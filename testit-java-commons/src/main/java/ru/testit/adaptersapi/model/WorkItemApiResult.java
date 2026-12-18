@@ -32,6 +32,7 @@ import ru.testit.adaptersapi.model.AttachmentModel;
 import ru.testit.adaptersapi.model.AutoTestModel;
 import ru.testit.adaptersapi.model.IterationModel;
 import ru.testit.adaptersapi.model.LinkModel;
+import ru.testit.adaptersapi.model.RelatedTestCaseApiModel;
 import ru.testit.adaptersapi.model.StepModel;
 import ru.testit.adaptersapi.model.TagModel;
 import ru.testit.adaptersapi.model.WorkItemEntityTypeApiModel;
@@ -68,11 +69,13 @@ import ru.testit.adaptersapi.invoker.JSON;
   WorkItemApiResult.JSON_PROPERTY_POSTCONDITION_STEPS,
   WorkItemApiResult.JSON_PROPERTY_ITERATIONS,
   WorkItemApiResult.JSON_PROPERTY_AUTO_TESTS,
+  WorkItemApiResult.JSON_PROPERTY_RELATED_WORK_ITEMS,
   WorkItemApiResult.JSON_PROPERTY_ATTACHMENTS,
   WorkItemApiResult.JSON_PROPERTY_LINKS,
   WorkItemApiResult.JSON_PROPERTY_PARAMETERS,
   WorkItemApiResult.JSON_PROPERTY_IS_DELETED,
-  WorkItemApiResult.JSON_PROPERTY_DESCRIPTION
+  WorkItemApiResult.JSON_PROPERTY_DESCRIPTION,
+  WorkItemApiResult.JSON_PROPERTY_NAMESPACE
 })
 @jakarta.annotation.Generated(value = "org.openapitools.codegen.languages.JavaClientCodegen", comments = "Generator version: 7.11.0")
 public class WorkItemApiResult {
@@ -152,6 +155,10 @@ public class WorkItemApiResult {
   @jakarta.annotation.Nonnull
   private List<AutoTestModel> autoTests = new ArrayList<>();
 
+  public static final String JSON_PROPERTY_RELATED_WORK_ITEMS = "relatedWorkItems";
+  @jakarta.annotation.Nonnull
+  private List<RelatedTestCaseApiModel> relatedWorkItems = new ArrayList<>();
+
   public static final String JSON_PROPERTY_ATTACHMENTS = "attachments";
   @jakarta.annotation.Nonnull
   private List<AttachmentModel> attachments = new ArrayList<>();
@@ -170,6 +177,9 @@ public class WorkItemApiResult {
 
   public static final String JSON_PROPERTY_DESCRIPTION = "description";
   private JsonNullable<String> description = JsonNullable.<String>undefined();
+
+  public static final String JSON_PROPERTY_NAMESPACE = "namespace";
+  private JsonNullable<String> namespace = JsonNullable.<String>undefined();
 
   public WorkItemApiResult() { 
   }
@@ -405,7 +415,7 @@ public class WorkItemApiResult {
   }
 
   /**
-   * Get isAutomated
+   * Indicates whether the work item is automated
    * @return isAutomated
    */
   @jakarta.annotation.Nonnull
@@ -721,6 +731,39 @@ public class WorkItemApiResult {
   }
 
 
+  public WorkItemApiResult relatedWorkItems(@jakarta.annotation.Nonnull List<RelatedTestCaseApiModel> relatedWorkItems) {
+    this.relatedWorkItems = relatedWorkItems;
+    return this;
+  }
+
+  public WorkItemApiResult addRelatedWorkItemsItem(RelatedTestCaseApiModel relatedWorkItemsItem) {
+    if (this.relatedWorkItems == null) {
+      this.relatedWorkItems = new ArrayList<>();
+    }
+    this.relatedWorkItems.add(relatedWorkItemsItem);
+    return this;
+  }
+
+  /**
+   * Set of related test cases linked to the work item.  If the current work item is manual test case, the field contains related auto test cases.  If the current work item is auto test case, the field contains related manual test cases.
+   * @return relatedWorkItems
+   */
+  @jakarta.annotation.Nonnull
+  @JsonProperty(JSON_PROPERTY_RELATED_WORK_ITEMS)
+  @JsonInclude(value = JsonInclude.Include.ALWAYS)
+
+  public List<RelatedTestCaseApiModel> getRelatedWorkItems() {
+    return relatedWorkItems;
+  }
+
+
+  @JsonProperty(JSON_PROPERTY_RELATED_WORK_ITEMS)
+  @JsonInclude(value = JsonInclude.Include.ALWAYS)
+  public void setRelatedWorkItems(@jakarta.annotation.Nonnull List<RelatedTestCaseApiModel> relatedWorkItems) {
+    this.relatedWorkItems = relatedWorkItems;
+  }
+
+
   public WorkItemApiResult attachments(@jakarta.annotation.Nonnull List<AttachmentModel> attachments) {
     this.attachments = attachments;
     return this;
@@ -878,6 +921,39 @@ public class WorkItemApiResult {
   }
 
 
+  public WorkItemApiResult namespace(@jakarta.annotation.Nullable String namespace) {
+    this.namespace = JsonNullable.<String>of(namespace);
+    return this;
+  }
+
+  /**
+   * Full namespace of the work item
+   * @return namespace
+   */
+  @jakarta.annotation.Nullable
+  @JsonIgnore
+
+  public String getNamespace() {
+        return namespace.orElse(null);
+  }
+
+  @JsonProperty(JSON_PROPERTY_NAMESPACE)
+  @JsonInclude(value = JsonInclude.Include.USE_DEFAULTS)
+
+  public JsonNullable<String> getNamespace_JsonNullable() {
+    return namespace;
+  }
+  
+  @JsonProperty(JSON_PROPERTY_NAMESPACE)
+  public void setNamespace_JsonNullable(JsonNullable<String> namespace) {
+    this.namespace = namespace;
+  }
+
+  public void setNamespace(@jakarta.annotation.Nullable String namespace) {
+    this.namespace = JsonNullable.<String>of(namespace);
+  }
+
+
   /**
    * Return true if this WorkItemApiResult object is equal to o.
    */
@@ -909,11 +985,13 @@ public class WorkItemApiResult {
         Objects.equals(this.postconditionSteps, workItemApiResult.postconditionSteps) &&
         Objects.equals(this.iterations, workItemApiResult.iterations) &&
         Objects.equals(this.autoTests, workItemApiResult.autoTests) &&
+        Objects.equals(this.relatedWorkItems, workItemApiResult.relatedWorkItems) &&
         Objects.equals(this.attachments, workItemApiResult.attachments) &&
         Objects.equals(this.links, workItemApiResult.links) &&
         Objects.equals(this.parameters, workItemApiResult.parameters) &&
         Objects.equals(this.isDeleted, workItemApiResult.isDeleted) &&
-        equalsNullable(this.description, workItemApiResult.description);
+        equalsNullable(this.description, workItemApiResult.description) &&
+        equalsNullable(this.namespace, workItemApiResult.namespace);
   }
 
   private static <T> boolean equalsNullable(JsonNullable<T> a, JsonNullable<T> b) {
@@ -922,7 +1000,7 @@ public class WorkItemApiResult {
 
   @Override
   public int hashCode() {
-    return Objects.hash(id, globalId, projectId, sectionId, name, entityTypeName, duration, state, priority, isAutomated, attributes, tags, sectionPreconditionSteps, sectionPostconditionSteps, preconditionSteps, steps, postconditionSteps, iterations, autoTests, attachments, links, parameters, isDeleted, hashCodeNullable(description));
+    return Objects.hash(id, globalId, projectId, sectionId, name, entityTypeName, duration, state, priority, isAutomated, attributes, tags, sectionPreconditionSteps, sectionPostconditionSteps, preconditionSteps, steps, postconditionSteps, iterations, autoTests, relatedWorkItems, attachments, links, parameters, isDeleted, hashCodeNullable(description), hashCodeNullable(namespace));
   }
 
   private static <T> int hashCodeNullable(JsonNullable<T> a) {
@@ -955,11 +1033,13 @@ public class WorkItemApiResult {
     sb.append("    postconditionSteps: ").append(toIndentedString(postconditionSteps)).append("\n");
     sb.append("    iterations: ").append(toIndentedString(iterations)).append("\n");
     sb.append("    autoTests: ").append(toIndentedString(autoTests)).append("\n");
+    sb.append("    relatedWorkItems: ").append(toIndentedString(relatedWorkItems)).append("\n");
     sb.append("    attachments: ").append(toIndentedString(attachments)).append("\n");
     sb.append("    links: ").append(toIndentedString(links)).append("\n");
     sb.append("    parameters: ").append(toIndentedString(parameters)).append("\n");
     sb.append("    isDeleted: ").append(toIndentedString(isDeleted)).append("\n");
     sb.append("    description: ").append(toIndentedString(description)).append("\n");
+    sb.append("    namespace: ").append(toIndentedString(namespace)).append("\n");
     sb.append("}");
     return sb.toString();
   }

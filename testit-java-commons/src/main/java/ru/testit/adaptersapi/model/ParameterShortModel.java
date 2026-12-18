@@ -39,6 +39,7 @@ import ru.testit.adaptersapi.invoker.JSON;
 @JsonPropertyOrder({
   ParameterShortModel.JSON_PROPERTY_ID,
   ParameterShortModel.JSON_PROPERTY_PARAMETER_KEY_ID,
+  ParameterShortModel.JSON_PROPERTY_IS_DELETED,
   ParameterShortModel.JSON_PROPERTY_VALUE,
   ParameterShortModel.JSON_PROPERTY_NAME,
   ParameterShortModel.JSON_PROPERTY_PROJECT_IDS,
@@ -53,6 +54,10 @@ public class ParameterShortModel {
   public static final String JSON_PROPERTY_PARAMETER_KEY_ID = "parameterKeyId";
   @jakarta.annotation.Nonnull
   private UUID parameterKeyId;
+
+  public static final String JSON_PROPERTY_IS_DELETED = "isDeleted";
+  @jakarta.annotation.Nonnull
+  private Boolean isDeleted;
 
   public static final String JSON_PROPERTY_VALUE = "value";
   @jakarta.annotation.Nonnull
@@ -119,6 +124,31 @@ public class ParameterShortModel {
   @JsonInclude(value = JsonInclude.Include.ALWAYS)
   public void setParameterKeyId(@jakarta.annotation.Nonnull UUID parameterKeyId) {
     this.parameterKeyId = parameterKeyId;
+  }
+
+
+  public ParameterShortModel isDeleted(@jakarta.annotation.Nonnull Boolean isDeleted) {
+    this.isDeleted = isDeleted;
+    return this;
+  }
+
+  /**
+   * Indicates that the parameter option is deleted
+   * @return isDeleted
+   */
+  @jakarta.annotation.Nonnull
+  @JsonProperty(JSON_PROPERTY_IS_DELETED)
+  @JsonInclude(value = JsonInclude.Include.ALWAYS)
+
+  public Boolean getIsDeleted() {
+    return isDeleted;
+  }
+
+
+  @JsonProperty(JSON_PROPERTY_IS_DELETED)
+  @JsonInclude(value = JsonInclude.Include.ALWAYS)
+  public void setIsDeleted(@jakarta.annotation.Nonnull Boolean isDeleted) {
+    this.isDeleted = isDeleted;
   }
 
 
@@ -252,6 +282,7 @@ public class ParameterShortModel {
     ParameterShortModel parameterShortModel = (ParameterShortModel) o;
     return Objects.equals(this.id, parameterShortModel.id) &&
         Objects.equals(this.parameterKeyId, parameterShortModel.parameterKeyId) &&
+        Objects.equals(this.isDeleted, parameterShortModel.isDeleted) &&
         Objects.equals(this.value, parameterShortModel.value) &&
         Objects.equals(this.name, parameterShortModel.name) &&
         Objects.equals(this.projectIds, parameterShortModel.projectIds) &&
@@ -264,7 +295,7 @@ public class ParameterShortModel {
 
   @Override
   public int hashCode() {
-    return Objects.hash(id, parameterKeyId, value, name, projectIds, hashCodeNullable(sharedStepId));
+    return Objects.hash(id, parameterKeyId, isDeleted, value, name, projectIds, hashCodeNullable(sharedStepId));
   }
 
   private static <T> int hashCodeNullable(JsonNullable<T> a) {
@@ -280,6 +311,7 @@ public class ParameterShortModel {
     sb.append("class ParameterShortModel {\n");
     sb.append("    id: ").append(toIndentedString(id)).append("\n");
     sb.append("    parameterKeyId: ").append(toIndentedString(parameterKeyId)).append("\n");
+    sb.append("    isDeleted: ").append(toIndentedString(isDeleted)).append("\n");
     sb.append("    value: ").append(toIndentedString(value)).append("\n");
     sb.append("    name: ").append(toIndentedString(name)).append("\n");
     sb.append("    projectIds: ").append(toIndentedString(projectIds)).append("\n");
