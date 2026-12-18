@@ -3,6 +3,7 @@ package ru.testit.writers.helpers;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import ru.testit.adaptersapi.invoker.ApiException;
 import ru.testit.adaptersapi.model.AutoTestCreateApiModel;
 import ru.testit.adaptersapi.model.AutoTestResultsForTestRunModel;
 import ru.testit.adaptersapi.model.AutoTestUpdateApiModel;
@@ -75,6 +76,19 @@ class BulkAutotestHelperWorkItemLinkTest {
         verify(apiClient).linkAutoTestToWorkItems(eq(id1.toString()), eq(Collections.singletonList("676359")));
         verify(apiClient).linkAutoTestToWorkItems(eq(id2.toString()), eq(Collections.singletonList("676360")));
         verify(apiClient).linkAutoTestToWorkItems(eq(id3.toString()), eq(Collections.singletonList("676361")));
+    }
+
+    @Test
+    void teardown_createAlreadyExistsWithoutSearchHit_stillSendsResults() throws Exception {
+        when(apiClient.createAutoTest(any(AutoTestCreateApiModel.class))).thenThrow(
+                new ApiException(409, "{\"error\":{\"type\":\"AlreadyExistsException\",\"key\":\"Entity with same index already exist\"}}")
+        );
+        when(apiClient.getAutoTestByExternalId(anyString())).thenReturn(null);
+
+        helper.addForCreate(createModel("dup"), result("dup"), null);
+        helper.teardown();
+
+        verify(apiClient).sendTestResults(eq(RUN_ID), anyList());
     }
 
     @Test
