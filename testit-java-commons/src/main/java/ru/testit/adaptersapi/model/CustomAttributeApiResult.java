@@ -143,7 +143,7 @@ public class CustomAttributeApiResult {
   }
 
   /**
-   * Collection of the attribute options   Available for attributes of type &#x60;options&#x60; and &#x60;multiple options&#x60; only
+   * Collection of the attribute options      Available for attributes of type &#x60;options&#x60; and &#x60;multiple options&#x60; only
    * @return options
    */
   @jakarta.annotation.Nonnull
@@ -376,7 +376,7 @@ public class CustomAttributeApiResult {
   }
 
   /**
-   * Collection of the attribute targets   Defines where the attribute can be used (e.g., TestCases, AutoTestCases, TestPlans)
+   * Collection of the attribute targets      Defines where the attribute can be used (e.g., TestCases, AutoTestCases, TestPlans)
    * @return targets
    */
   @jakarta.annotation.Nonnull

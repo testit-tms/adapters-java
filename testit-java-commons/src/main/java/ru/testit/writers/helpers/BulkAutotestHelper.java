@@ -306,12 +306,31 @@ public class BulkAutotestHelper {
                     "createAutoTest AlreadyExists for externalId={}, resolving existing autotest",
                     model.getExternalId()
             );
-            AutoTestApiResult existing = apiClient.getAutoTestByExternalId(model.getExternalId());
+            // Search can lag the unique-index conflict (cucumber/jbehave parallel flaky).
+            AutoTestApiResult existing = resolveExistingWithRetry(model.getExternalId());
             if (existing == null || existing.getId() == null) {
-                throw e;
+                // Same as Python/.NET: do not block sendTestResults on metadata race.
+                LOGGER.error(
+                        "createAutoTest AlreadyExists for externalId={}, search found nothing; continuing with sendTestResults",
+                        model.getExternalId()
+                );
+                return;
             }
             createdIdsByExternalId.put(externalIdKey(model.getExternalId()), existing.getId().toString());
         }
+    }
+
+    private AutoTestApiResult resolveExistingWithRetry(String externalId) throws ApiException {
+        for (int attempt = 1; attempt <= 6; attempt++) {
+            AutoTestApiResult existing = apiClient.getAutoTestByExternalId(externalId);
+            if (existing != null && existing.getId() != null) {
+                return existing;
+            }
+            if (attempt < 6) {
+                sleepBackoff(attempt);
+            }
+        }
+        return null;
     }
 
     private static boolean isDbConcurrency(ApiException e) {

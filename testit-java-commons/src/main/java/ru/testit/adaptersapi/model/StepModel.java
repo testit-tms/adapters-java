@@ -21,7 +21,9 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonTypeName;
 import com.fasterxml.jackson.annotation.JsonValue;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 import java.util.UUID;
 import org.openapitools.jackson.nullable.JsonNullable;
 import ru.testit.adaptersapi.model.SharedStepModel;
@@ -38,6 +40,7 @@ import ru.testit.adaptersapi.invoker.JSON;
 @JsonPropertyOrder({
   StepModel.JSON_PROPERTY_ID,
   StepModel.JSON_PROPERTY_WORK_ITEM,
+  StepModel.JSON_PROPERTY_STEPS,
   StepModel.JSON_PROPERTY_ACTION,
   StepModel.JSON_PROPERTY_EXPECTED,
   StepModel.JSON_PROPERTY_TEST_DATA,
@@ -52,6 +55,9 @@ public class StepModel {
 
   public static final String JSON_PROPERTY_WORK_ITEM = "workItem";
   private JsonNullable<SharedStepModel> workItem = JsonNullable.<SharedStepModel>undefined();
+
+  public static final String JSON_PROPERTY_STEPS = "steps";
+  private JsonNullable<List<StepModel>> steps = JsonNullable.<List<StepModel>>undefined();
 
   public static final String JSON_PROPERTY_ACTION = "action";
   private JsonNullable<String> action = JsonNullable.<String>undefined();
@@ -126,6 +132,51 @@ public class StepModel {
 
   public void setWorkItem(@jakarta.annotation.Nullable SharedStepModel workItem) {
     this.workItem = JsonNullable.<SharedStepModel>of(workItem);
+  }
+
+
+  public StepModel steps(@jakarta.annotation.Nullable List<StepModel> steps) {
+    this.steps = JsonNullable.<List<StepModel>>of(steps);
+    return this;
+  }
+
+  public StepModel addStepsItem(StepModel stepsItem) {
+    if (this.steps == null || !this.steps.isPresent()) {
+      this.steps = JsonNullable.<List<StepModel>>of(new ArrayList<>());
+    }
+    try {
+      this.steps.get().add(stepsItem);
+    } catch (java.util.NoSuchElementException e) {
+      // this can never happen, as we make sure above that the value is present
+    }
+    return this;
+  }
+
+  /**
+   * Filled for auto test cases from the linked autotest
+   * @return steps
+   */
+  @jakarta.annotation.Nullable
+  @JsonIgnore
+
+  public List<StepModel> getSteps() {
+        return steps.orElse(null);
+  }
+
+  @JsonProperty(JSON_PROPERTY_STEPS)
+  @JsonInclude(value = JsonInclude.Include.USE_DEFAULTS)
+
+  public JsonNullable<List<StepModel>> getSteps_JsonNullable() {
+    return steps;
+  }
+  
+  @JsonProperty(JSON_PROPERTY_STEPS)
+  public void setSteps_JsonNullable(JsonNullable<List<StepModel>> steps) {
+    this.steps = steps;
+  }
+
+  public void setSteps(@jakarta.annotation.Nullable List<StepModel> steps) {
+    this.steps = JsonNullable.<List<StepModel>>of(steps);
   }
 
 
@@ -308,6 +359,7 @@ public class StepModel {
     StepModel stepModel = (StepModel) o;
     return Objects.equals(this.id, stepModel.id) &&
         equalsNullable(this.workItem, stepModel.workItem) &&
+        equalsNullable(this.steps, stepModel.steps) &&
         equalsNullable(this.action, stepModel.action) &&
         equalsNullable(this.expected, stepModel.expected) &&
         equalsNullable(this.testData, stepModel.testData) &&
@@ -321,7 +373,7 @@ public class StepModel {
 
   @Override
   public int hashCode() {
-    return Objects.hash(id, hashCodeNullable(workItem), hashCodeNullable(action), hashCodeNullable(expected), hashCodeNullable(testData), hashCodeNullable(comments), hashCodeNullable(workItemId));
+    return Objects.hash(id, hashCodeNullable(workItem), hashCodeNullable(steps), hashCodeNullable(action), hashCodeNullable(expected), hashCodeNullable(testData), hashCodeNullable(comments), hashCodeNullable(workItemId));
   }
 
   private static <T> int hashCodeNullable(JsonNullable<T> a) {
@@ -337,6 +389,7 @@ public class StepModel {
     sb.append("class StepModel {\n");
     sb.append("    id: ").append(toIndentedString(id)).append("\n");
     sb.append("    workItem: ").append(toIndentedString(workItem)).append("\n");
+    sb.append("    steps: ").append(toIndentedString(steps)).append("\n");
     sb.append("    action: ").append(toIndentedString(action)).append("\n");
     sb.append("    expected: ").append(toIndentedString(expected)).append("\n");
     sb.append("    testData: ").append(toIndentedString(testData)).append("\n");
