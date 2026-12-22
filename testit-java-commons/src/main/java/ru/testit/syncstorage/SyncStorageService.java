@@ -82,6 +82,12 @@ public class SyncStorageService {
         );
     }
 
+    public void bindWorkXFallback(Runnable fallback) {
+        if (syncStorageRunner != null) {
+            syncStorageRunner.setWorkXFallback(fallback);
+        }
+    }
+
     /** @return {@code true} if SyncStorage accepted the status update */
     public boolean setWorkerStatus(String status) {
         LOGGER.debug("Set worker status to {}", status);
@@ -122,6 +128,10 @@ public class SyncStorageService {
                     // Work X wait is only in shutdown-hook (owned child) — not here:
                     // sequential classes can hit completed between mains while the JVM continues.
                     syncStorageRunner.stopKeepAlive();
+                } else {
+                    // Empty story/class can mark the worker completed; the next main sets in_progress
+                    // and must resume heartbeats or SS orphans the worker after ~3 minutes.
+                    syncStorageRunner.ensureKeepAlive();
                 }
                 return true;
             }

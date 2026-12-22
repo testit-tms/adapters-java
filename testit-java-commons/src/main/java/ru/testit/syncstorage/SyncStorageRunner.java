@@ -56,6 +56,7 @@ public class SyncStorageRunner {
     // running outside of this process
     private boolean isExternal = false;
     private volatile boolean workXAwaited = false;
+    private volatile Runnable workXFallback;
 
 
     /**
@@ -613,7 +614,16 @@ public class SyncStorageRunner {
                     testRunId,
                     port
             );
+            // SS can die on the Work X map race; the deferred cut is still InProgress in TMS.
+            if (workXFallback != null && syncStorageProcess != null && !syncStorageProcess.isAlive()) {
+                LOGGER.warn("SyncStorage exited before Work X; finalizing deferred cuts via sendTestResults");
+                workXFallback.run();
+            }
         }
+    }
+
+    void setWorkXFallback(Runnable fallback) {
+        this.workXFallback = fallback;
     }
 
     private void registerShutdownHook() {
@@ -751,7 +761,7 @@ public class SyncStorageRunner {
         return true;
     }
 
-    private void startKeepAlive() {
+    private synchronized void startKeepAlive() {
         if (workerPid == null || workerPid.isEmpty()) {
             return;
         }
@@ -762,11 +772,22 @@ public class SyncStorageRunner {
         keepAlive.start();
     }
 
-    void stopKeepAlive() {
+    /** Resume heartbeats after an intermediate {@code completed} in the same JVM. */
+    synchronized void ensureKeepAlive() {
+        if (keepAlive == null) {
+            startKeepAlive();
+        }
+    }
+
+    synchronized void stopKeepAlive() {
         if (keepAlive != null) {
             keepAlive.stop();
             keepAlive = null;
         }
+    }
+
+    synchronized boolean isKeepAliveActive() {
+        return keepAlive != null;
     }
 
     /**

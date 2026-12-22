@@ -38,6 +38,7 @@ final class AdapterManagerWiringFactory {
                 client,
                 new ClientWrapper()
         );
+        syncStorageService.bindWorkXFallback(writer::finalizeDeferredSyncCuts);
         AdapterMetadataHelper metadataHelper = new AdapterMetadataHelper(
                 adapterConfig,
                 threadContext,

@@ -2,6 +2,8 @@ package ru.testit.syncstorage;
 
 import org.junit.jupiter.api.Test;
 
+import java.lang.reflect.Field;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -31,6 +33,24 @@ class SyncStorageKeepAliveTest {
         Thread.sleep(50);
         keepAlive.stop();
         assertTrue(true);
+    }
+
+    @Test
+    void ensureKeepAlive_restartsAfterCompletedStop() throws Exception {
+        SyncStorageRunner runner = new SyncStorageRunner(
+                "run-1", "49152", "http://127.0.0.1:1", "token", null
+        );
+        Field pid = SyncStorageRunner.class.getDeclaredField("workerPid");
+        pid.setAccessible(true);
+        pid.set(runner, "w1");
+
+        runner.ensureKeepAlive();
+        assertTrue(runner.isKeepAliveActive());
+        runner.stopKeepAlive();
+        assertFalse(runner.isKeepAliveActive());
+        runner.ensureKeepAlive();
+        assertTrue(runner.isKeepAliveActive());
+        runner.stopKeepAlive();
     }
 
     @Test
