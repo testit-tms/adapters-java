@@ -88,7 +88,24 @@ class BulkAutotestHelperWorkItemLinkTest {
         helper.addForCreate(createModel("dup"), result("dup"), null);
         helper.teardown();
 
+        verify(apiClient, times(2)).createAutoTest(any(AutoTestCreateApiModel.class));
         verify(apiClient).sendTestResults(eq(RUN_ID), anyList());
+    }
+
+    @Test
+    void teardown_sendNotFoundAfterAlreadyExists_retriesUntilAutotestVisible() throws Exception {
+        when(apiClient.createAutoTest(any(AutoTestCreateApiModel.class))).thenThrow(
+                new ApiException(409, "{\"error\":{\"type\":\"AlreadyExistsException\",\"key\":\"Entity with same index already exist\"}}")
+        );
+        when(apiClient.getAutoTestByExternalId(anyString())).thenReturn(null);
+        when(apiClient.sendTestResults(anyString(), anyList()))
+                .thenThrow(new ApiException(404, "{\"error\":{\"type\":\"NotFoundException\",\"key\":\"Cannot find autotest with external ID 'dup'\"}}"))
+                .thenReturn(Collections.emptyList());
+
+        helper.addForCreate(createModel("dup"), result("dup"), null);
+        helper.teardown();
+
+        verify(apiClient, times(2)).sendTestResults(eq(RUN_ID), anyList());
     }
 
     @Test
