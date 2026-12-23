@@ -551,7 +551,9 @@ jobs:
           dotnet test --configuration Debug --no-build --filter "FullyQualifiedName!~ClearProjectAutoTests&FullyQualifiedName!~EnsureCi&FullyQualifiedName!~CleanupCi&FullyQualifiedName!~DeleteCi" --logger:"console;verbosity=detailed" api-validator-dotnet
 
       # --- Mode 0: full suite, adapter filters by filled test run ---
+      # Cucumber/Serenity/JBehave have no mode 0 discovery filter.
       - name: Create filled TestRun Mode 0
+        if: ${{ !(startsWith(matrix.project_name, 'cucumber') || startsWith(matrix.project_name, 'serenity') || startsWith(matrix.project_name, 'jbehave')) }}
         run: |
           
           mkdir -p tmp
@@ -566,6 +568,7 @@ jobs:
           echo "TMS_TEST_RUN_ID=$(<${{ env.TEMP_FILE }})" >> $GITHUB_ENV
 
       - name: Test Adapter Mode 0
+        if: ${{ !(startsWith(matrix.project_name, 'cucumber') || startsWith(matrix.project_name, 'serenity') || startsWith(matrix.project_name, 'jbehave')) }}
         run: |
           export TMS_ADAPTER_MODE=0
           cd java-examples/${{ matrix.project_name }}
@@ -619,6 +622,7 @@ jobs:
           cat service.log
 
       - name: Validate Mode 0
+        if: ${{ !(startsWith(matrix.project_name, 'cucumber') || startsWith(matrix.project_name, 'serenity') || startsWith(matrix.project_name, 'jbehave')) }}
         run: |
           export TMS_EXPECTED_EXTERNAL_IDS_FILE="${GITHUB_WORKSPACE}/${{ env.SUBSET_IDS_FILE }}"
           dotnet test --configuration Debug --no-build --filter "FullyQualifiedName!~ClearProjectAutoTests&FullyQualifiedName!~EnsureCi&FullyQualifiedName!~CleanupCi&FullyQualifiedName!~DeleteCi" --logger:"console;verbosity=detailed" api-validator-dotnet
