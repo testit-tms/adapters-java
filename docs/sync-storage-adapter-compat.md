@@ -118,6 +118,7 @@ else:
 
 - После `/register` (или с момента `in_progress`) — фоновый цикл `POST /keep_alive` каждые **20–30 с** с тем же `pid` + `testRunId`.
 - Остановить при `completed` / конце прогона / shutdown.
+- Если после промежуточного `completed` воркер снова `in_progress` (следующий story/class в том же процессе) — снова запустить keep-alive.
 - Ошибки keep-alive **не** валят тесты:
   - 404 + `Worker not found` → warn (опционально);
   - 404 без этого текста / сеть → debug/trace, без ложного «worker not found».

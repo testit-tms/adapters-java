@@ -20,6 +20,7 @@ on:
       - "gradle.properties"
       - "settings.gradle.kts"
       - ".github/**/test.yml"
+      - ".github/scripts/**"
   workflow_dispatch:
     inputs:
       run_tests:
@@ -27,6 +28,11 @@ on:
         required: true
         type: boolean
         default: true
+      legacy_cucumbers:
+        description: "Запустить Cucumber 4-7"
+        required: true
+        type: boolean
+        default: false
 env:
   DOTNET_VERSION: 8
   GITHUB_PAT: ${{ secrets.SERVICE_ACCOUNT_TOKEN }}
@@ -54,16 +60,50 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       should_run: ${{ steps.check.outputs.should_run }}
+      legacy_cucumbers: ${{ steps.check.outputs.legacy_cucumbers }}
+      matrix: ${{ steps.matrix.outputs.matrix }}
     steps:
+      - name: Checkout adapters-java
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: Check run-e2e label or workflow_dispatch
         id: check
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ] || \
              [ "${{ contains(github.event.pull_request.labels.*.name, 'run-e2e') }}" = "true" ]; then
-            echo "should_run=true" >> $GITHUB_OUTPUT
+            echo "should_run=true" >> "$GITHUB_OUTPUT"
           else
-            echo "should_run=false" >> $GITHUB_OUTPUT
+            echo "should_run=false" >> "$GITHUB_OUTPUT"
           fi
+
+          LEGACY=false
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            if [ "${{ inputs.legacy_cucumbers }}" = "true" ]; then
+              LEGACY=true
+            fi
+          else
+            if [ "${{ contains(github.event.pull_request.labels.*.name, 'run-legacy-cucumbers') }}" = "true" ]; then
+              LEGACY=true
+            elif git diff --name-only "${{ github.event.pull_request.base.sha }}"...HEAD | grep -Eq '^testit-adapter-cucumber[4-7]/'; then
+              LEGACY=true
+            fi
+          fi
+          echo "legacy_cucumbers=${LEGACY}" >> "$GITHUB_OUTPUT"
+          echo "Legacy Cucumber 4-7: ${LEGACY}"
+      - name: Build e2e matrix
+        id: matrix
+        if: steps.check.outputs.should_run == 'true'
+        env:
+          LEGACY_CUCUMBERS: ${{ steps.check.outputs.legacy_cucumbers }}
+        run: |
+          MATRIX=$(python3 .github/scripts/e2e-matrix.py matrix)
+          {
+            echo "matrix<<EOF"
+            echo "$MATRIX"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+          echo "$MATRIX"
 
   # One local install + examples resolve for the whole matrix — avoids N parallel Maven Central hits (429).
   prepare-local-dependencies:
@@ -131,34 +171,10 @@ jobs:
             sleep "$sleep_secs"
           done
       - name: Warm java-examples dependencies
+        env:
+          LEGACY_CUCUMBERS: ${{ needs.check-label.outputs.legacy_cucumbers }}
         run: |
-          projects=(
-            gradle-junit4
-            gradle-junit5
-            gradle-junit6
-            gradle-testng
-            jbehave-gradle-junit5
-            jbehave-gradle-junit4
-            jbehave-gradle-testng
-            cucumber7-gradle-testng
-            cucumber7-gradle-junit4
-            cucumber7-gradle-junit5
-            cucumber8-gradle-testng
-            cucumber8-gradle-junit4
-            cucumber8-gradle-junit5
-            cucumber6-gradle-junit5
-            cucumber6-gradle-junit4
-            cucumber6-gradle-testng
-            cucumber5-gradle-junit4
-            cucumber5-gradle-junit5
-            cucumber5-gradle-testng
-            cucumber4-gradle-junit4
-            cucumber4-gradle-testng
-            selenide-gradle-junit5
-            appium-gradle-junit5
-            serenity2-gradle-junit4
-            serenity3-gradle-junit4
-          )
+          mapfile -t projects < <(python3 .github/scripts/e2e-matrix.py projects)
           for project in "${projects[@]}"; do
             echo "==> Warm testClasses: ${project}"
             pushd "java-examples/${project}" >/dev/null
@@ -204,72 +220,7 @@ jobs:
     timeout-minutes: 40
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - project_name: gradle-junit4
-            wi_rewrite_files: java-examples/gradle-junit4/src/test/java/examples/AnnotationTests.java
-          - project_name: gradle-junit5
-            wi_rewrite_files: java-examples/gradle-junit5/src/test/java/examples/AnnotationTests.java
-          - project_name: gradle-junit6
-            java_version: 17
-            wi_rewrite_files: java-examples/gradle-junit6/src/test/java/examples/AnnotationTests.java
-          - project_name: gradle-testng
-            wi_rewrite_files: java-examples/gradle-testng/src/test/java/examples/AnnotationTests.java
-
-          - project_name: jbehave-gradle-junit5
-            wi_rewrite_files: java-examples/jbehave-gradle-junit5/src/test/resources/stories/annotations-tests.story
-          - project_name: jbehave-gradle-junit4
-            wi_rewrite_files: java-examples/jbehave-gradle-junit4/src/test/resources/stories/annotations-tests.story
-          - project_name: jbehave-gradle-testng
-            wi_rewrite_files: java-examples/jbehave-gradle-testng/src/test/resources/stories/annotations-tests.story
-
-          - project_name: cucumber7-gradle-testng
-            wi_rewrite_files: java-examples/cucumber7-gradle-testng/src/test/resources/features/annotations-tests.feature
-          - project_name: cucumber7-gradle-junit4
-            wi_rewrite_files: java-examples/cucumber7-gradle-junit4/src/test/resources/features/annotations-tests.feature
-          - project_name: cucumber7-gradle-junit5
-            wi_rewrite_files: java-examples/cucumber7-gradle-junit5/src/test/resources/examples/annotations-tests.feature
-
-          - project_name: cucumber8-gradle-testng
-            java_version: 17
-            wi_rewrite_files: java-examples/cucumber8-gradle-testng/src/test/resources/features/annotations-tests.feature
-          - project_name: cucumber8-gradle-junit4
-            java_version: 17
-            wi_rewrite_files: java-examples/cucumber8-gradle-junit4/src/test/resources/features/annotations-tests.feature
-          - project_name: cucumber8-gradle-junit5
-            java_version: 17
-            wi_rewrite_files: java-examples/cucumber8-gradle-junit5/src/test/resources/examples/annotations-tests.feature
-
-          - project_name: cucumber6-gradle-junit5
-            wi_rewrite_files: java-examples/cucumber6-gradle-junit5/src/test/resources/examples/annotations-tests.feature
-          - project_name: cucumber6-gradle-junit4
-            wi_rewrite_files: java-examples/cucumber6-gradle-junit4/src/test/resources/features/annotations-tests.feature
-          - project_name: cucumber6-gradle-testng
-            wi_rewrite_files: java-examples/cucumber6-gradle-testng/src/test/resources/features/annotations-tests.feature
-
-          - project_name: cucumber5-gradle-junit4
-            wi_rewrite_files: java-examples/cucumber5-gradle-junit4/src/test/resources/features/annotations-tests.feature
-          - project_name: cucumber5-gradle-junit5
-            wi_rewrite_files: java-examples/cucumber5-gradle-junit5/src/test/resources/examples/annotations-tests.feature
-          - project_name: cucumber5-gradle-testng
-            wi_rewrite_files: java-examples/cucumber5-gradle-testng/src/test/resources/features/annotations-tests.feature
-
-          - project_name: cucumber4-gradle-junit4
-            wi_rewrite_files: java-examples/cucumber4-gradle-junit4/src/test/resources/features/annotations-tests.feature
-          - project_name: cucumber4-gradle-testng
-            wi_rewrite_files: java-examples/cucumber4-gradle-testng/src/test/resources/features/annotations-tests.feature
-
-          - project_name: selenide-gradle-junit5
-            needs_chrome: true
-            wi_rewrite_files: java-examples/selenide-gradle-junit5/src/test/java/ru/testit/samples/ExampleTests.java
-          - project_name: appium-gradle-junit5
-            java_version: 11
-            needs_appium: true
-            wi_rewrite_files: java-examples/appium-gradle-junit5/src/test/java/ru/testit/samples/ExampleTests.java
-          - project_name: serenity2-gradle-junit4
-            wi_rewrite_files: ""
-          - project_name: serenity3-gradle-junit4
-            wi_rewrite_files: ""
+      matrix: ${{ fromJson(needs.check-label.outputs.matrix) }}
     env:
       TMS_TEST_RUN_NAME: ${{ matrix.project_name }} TestRun
       TMS_EXPECTED_DIR: ${{ matrix.project_name }}
@@ -283,7 +234,7 @@ jobs:
           repository: testit-tms/api-validator-dotnet
           token: ${{ env.GITHUB_PAT }}
           path: api-validator-dotnet
-          ref: feat/TMS-42677
+          ref: main
       - name: Checkout java-examples
         uses: actions/checkout@v4
         with:
@@ -437,7 +388,17 @@ jobs:
           echo "TMS_TEST_RUN_ID=$(<${{ env.TEMP_FILE }})" >> $GITHUB_ENV
       - name: Test
         run: |
-          export SYNC_STORAGE_VERSION=$(grep -o 'SYNC_STORAGE_VERSION = "[^"]*"' testit-java-commons/src/main/java/ru/testit/syncstorage/SyncStorageRunner.java | cut -d'"' -f2)
+          FLOOR=$(grep -o 'SYNC_STORAGE_VERSION = "[^"]*"' testit-java-commons/src/main/java/ru/testit/syncstorage/SyncStorageRunner.java | cut -d'"' -f2)
+          if [ -z "$FLOOR" ]; then
+            echo "FATAL: SYNC_STORAGE_VERSION floor not found" >&2
+            exit 1
+          fi
+          export SYNC_STORAGE_VERSION=$(bash .github/scripts/resolve-sync-storage-version.sh "$FLOOR" | tr -d '\r' | tail -n1)
+          if [ -z "$SYNC_STORAGE_VERSION" ]; then
+            echo "resolve failed, fallback to floor=$FLOOR" >&2
+            SYNC_STORAGE_VERSION="$FLOOR"
+          fi
+          echo "Sync Storage floor=$FLOOR resolved=$SYNC_STORAGE_VERSION"
           # current location - /adapters-java/
           
           cd java-examples/${{ matrix.project_name }}
@@ -590,7 +551,9 @@ jobs:
           dotnet test --configuration Debug --no-build --filter "FullyQualifiedName!~ClearProjectAutoTests&FullyQualifiedName!~EnsureCi&FullyQualifiedName!~CleanupCi&FullyQualifiedName!~DeleteCi" --logger:"console;verbosity=detailed" api-validator-dotnet
 
       # --- Mode 0: full suite, adapter filters by filled test run ---
+      # Cucumber/Serenity/JBehave have no mode 0 discovery filter.
       - name: Create filled TestRun Mode 0
+        if: ${{ !(startsWith(matrix.project_name, 'cucumber') || startsWith(matrix.project_name, 'serenity') || startsWith(matrix.project_name, 'jbehave')) }}
         run: |
           
           mkdir -p tmp
@@ -605,6 +568,7 @@ jobs:
           echo "TMS_TEST_RUN_ID=$(<${{ env.TEMP_FILE }})" >> $GITHUB_ENV
 
       - name: Test Adapter Mode 0
+        if: ${{ !(startsWith(matrix.project_name, 'cucumber') || startsWith(matrix.project_name, 'serenity') || startsWith(matrix.project_name, 'jbehave')) }}
         run: |
           export TMS_ADAPTER_MODE=0
           cd java-examples/${{ matrix.project_name }}
@@ -658,6 +622,7 @@ jobs:
           cat service.log
 
       - name: Validate Mode 0
+        if: ${{ !(startsWith(matrix.project_name, 'cucumber') || startsWith(matrix.project_name, 'serenity') || startsWith(matrix.project_name, 'jbehave')) }}
         run: |
           export TMS_EXPECTED_EXTERNAL_IDS_FILE="${GITHUB_WORKSPACE}/${{ env.SUBSET_IDS_FILE }}"
           dotnet test --configuration Debug --no-build --filter "FullyQualifiedName!~ClearProjectAutoTests&FullyQualifiedName!~EnsureCi&FullyQualifiedName!~CleanupCi&FullyQualifiedName!~DeleteCi" --logger:"console;verbosity=detailed" api-validator-dotnet

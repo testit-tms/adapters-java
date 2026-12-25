@@ -5,7 +5,7 @@ import org.jbehave.core.configuration.Configuration;
 import org.jbehave.core.configuration.MostUsefulConfiguration;
 import org.jbehave.core.embedder.Embedder;
 import org.jbehave.core.embedder.EmbedderControls;
-import org.jbehave.core.embedder.NullEmbedderMonitor;
+import org.jbehave.core.embedder.PrintStreamEmbedderMonitor;
 import org.jbehave.core.io.LoadFromClasspath;
 import org.jbehave.core.reporters.NullStoryReporter;
 import org.jbehave.core.reporters.StoryReporterBuilder;
@@ -17,8 +17,7 @@ import ru.testit.listener.BaseJbehaveListener;
 
 import java.io.File;
 import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.List;
+import java.util.Arrays;
 
 public class TestStoriesRunner extends ConfigurableEmbedder {
     public Embedder embedder;
@@ -29,10 +28,11 @@ public class TestStoriesRunner extends ConfigurableEmbedder {
     @Test
     public void run() {
         embedder = new Embedder();
-        embedder.useEmbedderMonitor(new NullEmbedderMonitor());
+        embedder.useEmbedderMonitor(new PrintStreamEmbedderMonitor());
         embedder.useEmbedderControls(new EmbedderControls()
                 .doGenerateViewAfterStories(false)
-                .doFailOnStoryTimeout(false)
+                .doFailOnStoryTimeout(true)
+                .useStoryTimeoutInSecs(1800)
                 .doBatch(false)
                 .doIgnoreFailureInStories(true)
                 .doIgnoreFailureInView(true)
@@ -41,16 +41,10 @@ public class TestStoriesRunner extends ConfigurableEmbedder {
         );
         embedder.useConfiguration(configuration());
         embedder.useCandidateSteps(stepsFactory().createCandidateSteps());
-
-        File dir = new File("./src/test/resources/stories");
-        List<String> stories = new ArrayList<>();
-
-        for ( File file : dir.listFiles() ){
-            if ( file.isFile() )
-                stories.add("stories/" + file.getName());
-        }
-
-        embedder.runStoriesAsPaths(stories);
+        embedder.runStoriesAsPaths(Arrays.asList(
+                "stories/sample.story",
+                "stories/multiStory.story",
+                "stories/examples.story"));
     }
 
     @Override

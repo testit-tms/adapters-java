@@ -309,6 +309,20 @@ public class BulkAutotestHelper {
             // Search can lag the unique-index conflict (cucumber/jbehave parallel flaky).
             AutoTestApiResult existing = resolveExistingWithRetry(model.getExternalId());
             if (existing == null || existing.getId() == null) {
+                try {
+                    String id = apiClient.createAutoTest(model);
+                    if (id != null && !id.isEmpty()) {
+                        createdIdsByExternalId.put(externalIdKey(model.getExternalId()), id);
+                        return;
+                    }
+                } catch (ApiException retryCreate) {
+                    if (!isAlreadyExists(retryCreate)) {
+                        throw retryCreate;
+                    }
+                    existing = resolveExistingWithRetry(model.getExternalId());
+                }
+            }
+            if (existing == null || existing.getId() == null) {
                 // Same as Python/.NET: do not block sendTestResults on metadata race.
                 LOGGER.error(
                         "createAutoTest AlreadyExists for externalId={}, search found nothing; continuing with sendTestResults",
@@ -321,12 +335,12 @@ public class BulkAutotestHelper {
     }
 
     private AutoTestApiResult resolveExistingWithRetry(String externalId) throws ApiException {
-        for (int attempt = 1; attempt <= 6; attempt++) {
+        for (int attempt = 1; attempt <= 8; attempt++) {
             AutoTestApiResult existing = apiClient.getAutoTestByExternalId(externalId);
             if (existing != null && existing.getId() != null) {
                 return existing;
             }
-            if (attempt < 6) {
+            if (attempt < 8) {
                 sleepBackoff(attempt);
             }
         }
@@ -343,9 +357,18 @@ public class BulkAutotestHelper {
         return m != null && m.contains("AlreadyExistsException");
     }
 
+    private static boolean isAutotestNotFound(ApiException e) {
+        String m = e.getMessage();
+        return m != null && m.contains("Cannot find autotest");
+    }
+
     private static void sleepBackoff(int attempt) throws ApiException {
+        sleepMillis(80L * attempt);
+    }
+
+    private static void sleepMillis(long millis) throws ApiException {
         try {
-            Thread.sleep(80L * attempt);
+            Thread.sleep(millis);
         } catch (InterruptedException ie) {
             Thread.currentThread().interrupt();
             throw new ApiException(ie);
@@ -375,15 +398,16 @@ public class BulkAutotestHelper {
     }
 
     private void retrySend(List<AutoTestResultsForTestRunModel> models) throws ApiException {
-        final int maxAttempts = 6;
+        final int maxAttempts = 8;
         for (int attempt = 1; attempt <= maxAttempts; attempt++) {
             try {
                 apiClient.sendTestResults(config.getTestRunId(), models);
                 return;
             } catch (ApiException e) {
-                if (attempt < maxAttempts && isDbConcurrency(e)) {
-                    LOGGER.warn("sendTestResults concurrency, retry {}/{}: {}", attempt, maxAttempts, e.getMessage());
-                    sleepBackoff(attempt);
+                boolean retryable = isDbConcurrency(e) || isAutotestNotFound(e);
+                if (attempt < maxAttempts && retryable) {
+                    LOGGER.warn("sendTestResults retry {}/{}: {}", attempt, maxAttempts, e.getMessage());
+                    sleepMillis(isAutotestNotFound(e) ? 250L * attempt : 80L * attempt);
                 } else {
                     throw e;
                 }

@@ -50,7 +50,7 @@ start class 2 → SS already dead
 
 | Event | Allowed |
 |-------|---------|
-| Worker `completed` mid-run | Stop keep-alive for that worker; **no** wait-completion; **no** destroy |
+| Worker `completed` mid-run | Stop keep-alive for that worker; **no** wait-completion; **no** destroy. Next `in_progress` in the same process must start keep-alive again |
 | Process exit, owned child | wait-completion → then destroy |
 | Attached / `setsid` shared SS | **Never** destroy from one worker |
 

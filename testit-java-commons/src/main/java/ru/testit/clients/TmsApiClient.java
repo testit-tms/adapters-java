@@ -36,7 +36,7 @@ public class TmsApiClient implements ITmsApiClient {
 
     public TmsApiClient(ClientConfiguration config) {
         boolean disableCertificateValidation = !config.getCertValidation();
-        ApiClient apiClient = new ApiClient(disableCertificateValidation);
+        ApiClient apiClient = new RetryingApiClient(disableCertificateValidation);
         apiClient.setBasePath(config.getUrl());
         apiClient.setApiKeyPrefix(AUTH_PREFIX);
         apiClient.setApiKey(config.getPrivateToken());
