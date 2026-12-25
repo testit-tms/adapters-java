@@ -64,7 +64,7 @@ jobs:
       matrix: ${{ steps.matrix.outputs.matrix }}
     steps:
       - name: Checkout adapters-java
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - name: Check run-e2e label or workflow_dispatch
@@ -113,9 +113,9 @@ jobs:
     timeout-minutes: 60
     steps:
       - name: Checkout adapters-java
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Checkout java-examples
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: testit-tms/java-examples
           token: ${{ env.GITHUB_PAT }}
@@ -198,14 +198,14 @@ jobs:
             [ "$ok" -eq 1 ]
           done
       - name: Upload Maven Local testit artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: m2-testit
           path: /home/runner/.m2/repository/com/github/testit-tms/adapters-java
           if-no-files-found: error
           retention-days: 1
       - name: Upload Gradle modules cache
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: gradle-modules-cache
           path: /home/runner/.gradle/caches/modules-2
@@ -227,16 +227,16 @@ jobs:
       SUBSET_IDS_FILE: api-validator-dotnet/ci/mode0/${{ matrix.project_name }}/external-ids.txt
     steps:
       - name: Checkout adapters-java
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Checkout api-validator-dotnet
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: testit-tms/api-validator-dotnet
           token: ${{ env.GITHUB_PAT }}
           path: api-validator-dotnet
           ref: main
       - name: Checkout java-examples
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: testit-tms/java-examples
           token: ${{ env.GITHUB_PAT }}
@@ -249,7 +249,7 @@ jobs:
           grep -E '"name"|"externalId"' api-validator-dotnet/TestIT.ApiResponseValidator/Expected/serenity3-gradle-junit4/CheckAutoTests.json | head -20
           sed -n '1,12p' java-examples/serenity3-gradle-junit4/src/test/resources/features/parameterized.feature
       - name: Setup dotnet
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@v6
         with:
           dotnet-version: ${{ env.DOTNET_VERSION }}
       - name: Setup java
@@ -260,12 +260,12 @@ jobs:
           java-version: ${{ matrix.java_version || env.JAVA_VERSION }}
           cache: gradle
       - name: Setup python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: ${{ env.PYTHON_VERSION }}
       - name: Setup Node
         if: matrix.needs_appium == true
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 22
       - name: Setup Chrome
@@ -325,12 +325,12 @@ jobs:
           }
           EOF
       - name: Download Maven Local testit artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: m2-testit
           path: /home/runner/.m2/repository/com/github/testit-tms/adapters-java
       - name: Download Gradle modules cache
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: gradle-modules-cache
           path: /home/runner/.gradle/caches/modules-2
