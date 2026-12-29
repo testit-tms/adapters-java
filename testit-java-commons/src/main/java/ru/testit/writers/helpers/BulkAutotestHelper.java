@@ -25,6 +25,7 @@ public class BulkAutotestHelper {
     private final ITmsApiClient apiClient;
     private final ClientConfiguration config;
     private static final int MAX_TESTS_FOR_IMPORT = 100;
+    private static final int MAX_RESULTS_PER_REQUEST = 100;
     /** Cap parallel TMS autoTest create/update calls to reduce DbUpdateConcurrencyException noise. */
     private static final int MAX_PARALLEL_AUTO_TEST_OPS = 16;
     private final List<AutoTestCreateApiModel> autotestsForCreate;
@@ -133,7 +134,7 @@ public class BulkAutotestHelper {
         if (n == 0) {
             return;
         }
-        List<List<AutoTestResultsForTestRunModel>> batches = partitionResultsUniqueAutotestPerBatch(resultsForAutotestsBeingUpdated);
+        List<List<AutoTestResultsForTestRunModel>> batches = partitionResultsForSend(resultsForAutotestsBeingUpdated);
         LOGGER.info("sendTestResults (autotest unchanged): {} batch(es), {} result row(s)", batches.size(), n);
         for (List<AutoTestResultsForTestRunModel> batch : batches) {
             retrySend(batch);
@@ -156,7 +157,7 @@ public class BulkAutotestHelper {
         int n = autotestsForCreate.size();
         List<AutoTestCreateApiModel> unique = dedupeCreatesLastWins(autotestsForCreate);
         LOGGER.info(
-                "Parallel createAutoTest ({} unique / {} row(s)), then sendTestResults batched (no duplicate autotest per request)",
+                "Parallel createAutoTest ({} unique / {} row(s)), then sendTestResults batched",
                 unique.size(),
                 n
         );
@@ -175,7 +176,7 @@ public class BulkAutotestHelper {
                     e
             );
         }
-        List<List<AutoTestResultsForTestRunModel>> batches = partitionResultsUniqueAutotestPerBatch(resultsForAutotestsBeingCreated);
+        List<List<AutoTestResultsForTestRunModel>> batches = partitionResultsForSend(resultsForAutotestsBeingCreated);
         LOGGER.info("sendTestResults: {} batch(es), {} result row(s)", batches.size(), n);
         for (List<AutoTestResultsForTestRunModel> batch : batches) {
             retrySend(batch);
@@ -199,7 +200,7 @@ public class BulkAutotestHelper {
         int n = autotestsForUpdate.size();
         List<AutoTestUpdateApiModel> unique = dedupeUpdatesLastWins(autotestsForUpdate);
         LOGGER.info(
-                "Parallel updateAutoTest ({} unique / {} row(s)), then sendTestResults batched (no duplicate autotest per request)",
+                "Parallel updateAutoTest ({} unique / {} row(s)), then sendTestResults batched",
                 unique.size(),
                 n
         );
@@ -213,7 +214,7 @@ public class BulkAutotestHelper {
                     e
             );
         }
-        List<List<AutoTestResultsForTestRunModel>> batches = partitionResultsUniqueAutotestPerBatch(resultsForAutotestsBeingUpdated);
+        List<List<AutoTestResultsForTestRunModel>> batches = partitionResultsForSend(resultsForAutotestsBeingUpdated);
         LOGGER.info("sendTestResults: {} batch(es), {} result row(s)", batches.size(), n);
         for (List<AutoTestResultsForTestRunModel> batch : batches) {
             retrySend(batch);
@@ -223,11 +224,26 @@ public class BulkAutotestHelper {
         resultsForAutotestsBeingUpdated.clear();
     }
 
-    /**
-     * TMS: do not put two results for the same autotest in one {@code sendTestResults} call.
-     * Groups by {@link AutoTestResultsForTestRunModel#getAutoTestExternalId()}, then round-robin so each batch has at most one row per autotest.
-     */
-    static List<List<AutoTestResultsForTestRunModel>> partitionResultsUniqueAutotestPerBatch(
+    private List<List<AutoTestResultsForTestRunModel>> partitionResultsForSend(
+            List<AutoTestResultsForTestRunModel> all
+    ) {
+        return config.shouldAllowDuplicateExternalIdsInSendTestResults()
+                ? partitionResultsBySize(all)
+                : partitionResultsUniqueAutotestPerBatch(all);
+    }
+
+    private static List<List<AutoTestResultsForTestRunModel>> partitionResultsBySize(
+            List<AutoTestResultsForTestRunModel> all
+    ) {
+        List<List<AutoTestResultsForTestRunModel>> batches = new ArrayList<>();
+        for (int start = 0; start < all.size(); start += MAX_RESULTS_PER_REQUEST) {
+            int end = Math.min(start + MAX_RESULTS_PER_REQUEST, all.size());
+            batches.add(new ArrayList<>(all.subList(start, end)));
+        }
+        return batches;
+    }
+
+    private static List<List<AutoTestResultsForTestRunModel>> partitionResultsUniqueAutotestPerBatch(
             List<AutoTestResultsForTestRunModel> all
     ) {
         Map<String, ArrayDeque<AutoTestResultsForTestRunModel>> byAutotest = new LinkedHashMap<>();
