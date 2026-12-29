@@ -23,6 +23,7 @@ public class ClientConfiguration implements Serializable {
     private Boolean certValidation;
     private boolean automaticUpdationLinksToTestCases;
     private boolean tmsImportRealtime;
+    private boolean allowDuplicateExternalIdsInSendTestResults;
 
     public ClientConfiguration(Properties properties) {
         this.privateToken = String.valueOf(properties.get(AppProperties.PRIVATE_TOKEN));
@@ -53,6 +54,11 @@ public class ClientConfiguration implements Serializable {
         } catch (NullPointerException ignored) {
             this.tmsImportRealtime = false;
         }
+
+        this.allowDuplicateExternalIdsInSendTestResults = Objects.equals(
+                String.valueOf(properties.get(AppProperties.ALLOW_DUPLICATE_EXTERNAL_IDS_IN_SEND_TEST_RESULTS)),
+                "true"
+        );
 
         this.certValidation = Boolean.parseBoolean(validationCert);
     }
@@ -117,6 +123,10 @@ public class ClientConfiguration implements Serializable {
         return tmsImportRealtime;
     }
 
+    public boolean shouldAllowDuplicateExternalIdsInSendTestResults() {
+        return allowDuplicateExternalIdsInSendTestResults;
+    }
+
     public String toString() {
 
         StringBuilder sb = new StringBuilder();
@@ -132,6 +142,7 @@ public class ClientConfiguration implements Serializable {
         sb.append("    certValidation: ").append(Utils.toIndentedString(this.certValidation)).append("\n");
         sb.append("    automaticUpdationLinksToTestCases: ").append(Utils.toIndentedString(this.automaticUpdationLinksToTestCases)).append("\n");
         sb.append("    tmsImportRealtime: ").append(Utils.toIndentedString(this.tmsImportRealtime)).append("\n");
+        sb.append("    allowDuplicateExternalIdsInSendTestResults: ").append(Utils.toIndentedString(this.allowDuplicateExternalIdsInSendTestResults)).append("\n");
         sb.append("}");
 
         return sb.toString();
