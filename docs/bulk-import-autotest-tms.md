@@ -16,12 +16,17 @@ When `importRealtime=false`, `HttpWriter.writeTests(MainContainer)` calls `write
 
 ## TMS constraints
 
-1. **`sendTestResults`** must not include **two results for the same autotest external ID in a single request** (TMS error: external IDs must be unique within the batch).
-2. **`DbUpdateConcurrencyException`** can occur under concurrent writes; the client retries with backoff.
+1. Some TMS versions require unique autotest external IDs within a `sendTestResults` request. The adapter preserves this behavior by default.
+2. TMS versions verified to accept multiple parameterized results for one external ID can enable `allowDuplicateExternalIdsInSendTestResults=true`. Result requests remain capped at 100 rows.
+3. **`DbUpdateConcurrencyException`** can occur under concurrent writes; the client retries with backoff.
 
 ## Batching test results
 
-`BulkAutotestHelper.partitionResultsUniqueAutotestPerBatch` groups results by `AutoTestResultsForTestRunModel.getAutoTestExternalId()` and builds batches in a **round-robin** fashion so each batch contains at most one row per autotest. If each autotest appears only once, all rows can fit in **one** batch.
+By default, `BulkAutotestHelper` groups results by `AutoTestResultsForTestRunModel.getAutoTestExternalId()` and builds batches in a **round-robin** fashion so each batch contains at most one row per autotest.
+
+When `allowDuplicateExternalIdsInSendTestResults=true`, results are sent in input order in chunks of up to 100 rows, so parameterized invocations sharing an external ID can be sent together. Enable this only after confirming that the target TMS version accepts duplicate external IDs in a request.
+
+The option can be set in `testit.properties` or through `TMS_ALLOW_DUPLICATE_EXTERNAL_IDS_IN_SEND_TEST_RESULTS=true`.
 
 ## Parallel create/update
 
