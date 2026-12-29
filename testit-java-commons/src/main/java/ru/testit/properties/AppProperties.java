@@ -25,6 +25,7 @@ public class AppProperties {
     public static final String CERT_VALIDATION = "certValidation";
     public static final String TMS_INTEGRATION = "testIt";
     public static final String TMS_IMPORT_REALTIME = "importRealtime";
+    public static final String ALLOW_DUPLICATE_EXTERNAL_IDS_IN_SEND_TEST_RESULTS = "allowDuplicateExternalIdsInSendTestResults";
 
     // SyncStorage properties
     public static final String SYNC_STORAGE_PATH = "syncStoragePath";
@@ -48,6 +49,7 @@ public class AppProperties {
             put(CERT_VALIDATION, "TMS_CERT_VALIDATION");
             put(TMS_INTEGRATION, "TMS_TEST_IT");
             put(TMS_IMPORT_REALTIME, "TMS_IMPORT_REALTIME");
+            put(ALLOW_DUPLICATE_EXTERNAL_IDS_IN_SEND_TEST_RESULTS, "TMS_ALLOW_DUPLICATE_EXTERNAL_IDS_IN_SEND_TEST_RESULTS");
             put(SYNC_STORAGE_PATH, "SYNC_STORAGE_PATH");
             put(SYNC_STORAGE_PORT, "SYNC_STORAGE_PORT");
         }});
@@ -66,6 +68,7 @@ public class AppProperties {
             put(CERT_VALIDATION, "tmsCertValidation");
             put(TMS_INTEGRATION, "tmsTestIt");
             put(TMS_IMPORT_REALTIME, "tmsImportRealtime");
+            put(ALLOW_DUPLICATE_EXTERNAL_IDS_IN_SEND_TEST_RESULTS, "tmsAllowDuplicateExternalIdsInSendTestResults");
             put(SYNC_STORAGE_PATH, "syncStoragePath");
             put(SYNC_STORAGE_PORT, "syncStoragePort");
         }});
@@ -257,6 +260,15 @@ public class AppProperties {
         }
 
         try {
+            String allowDuplicateExternalIds = properties.getProperty(varNames.get(ALLOW_DUPLICATE_EXTERNAL_IDS_IN_SEND_TEST_RESULTS), null);
+            if (Objects.equals(allowDuplicateExternalIds, "false") || Objects.equals(allowDuplicateExternalIds, "true")) {
+                result.put(ALLOW_DUPLICATE_EXTERNAL_IDS_IN_SEND_TEST_RESULTS, allowDuplicateExternalIds);
+            }
+        } catch (SecurityException | NullPointerException | IllegalArgumentException ignored) {
+            // empty
+        }
+
+        try {
             String syncStoragePath = properties.getProperty(varNames.get(SYNC_STORAGE_PATH), null);
             if (syncStoragePath != null && !syncStoragePath.isEmpty() && !syncStoragePath.equals("null")) {
                 result.put(SYNC_STORAGE_PATH, syncStoragePath);
@@ -379,6 +391,12 @@ public class AppProperties {
         if (!Objects.equals(tmsImportRealtime, "false") && !Objects.equals(tmsImportRealtime, "true")) {
             log.warn("Invalid tmsImportRealtime: {}. Use default value instead: false", tmsImportRealtime);
             properties.setProperty(TMS_IMPORT_REALTIME, "false");
+        }
+
+        String allowDuplicateExternalIds = properties.getProperty(ALLOW_DUPLICATE_EXTERNAL_IDS_IN_SEND_TEST_RESULTS);
+        if (!Objects.equals(allowDuplicateExternalIds, "false") && !Objects.equals(allowDuplicateExternalIds, "true")) {
+            log.warn("Invalid allowDuplicateExternalIdsInSendTestResults: {}. Use default value instead: false", allowDuplicateExternalIds);
+            properties.setProperty(ALLOW_DUPLICATE_EXTERNAL_IDS_IN_SEND_TEST_RESULTS, "false");
         }
 
         String errors = errorsBuilder.toString();
