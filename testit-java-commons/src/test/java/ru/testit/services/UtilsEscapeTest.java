@@ -75,7 +75,7 @@ class UtilsEscapeTest {
         // Test complex case with tags and already escaped content
         String input3 = "\\<already\\> and \\<new\\> tags";
         String result3 = HtmlEscapeUtils.escapeHtmlTags(input3);
-        Assertions.assertEquals("\\&lt;already\\&gt; and \\&lt;new\\&gt; tags", result3);
+        Assertions.assertEquals(input3, result3);
 
         // Test multiple backslashes before < or > (no HTML tags, so no changes)
         String input4 = "\\\\< and \\\\>";
@@ -85,7 +85,7 @@ class UtilsEscapeTest {
         // Test avoid double escaping WITH HTML tags
         String input5 = "Already escaped \\<tag\\> and new \\<div\\> tags";
         String result5 = HtmlEscapeUtils.escapeHtmlTags(input5);
-        Assertions.assertEquals("Already escaped \\&lt;tag\\&gt; and new \\&lt;div\\&gt; tags", result5);
+        Assertions.assertEquals(input5, result5);
     }
 
     @Test
@@ -113,7 +113,16 @@ class UtilsEscapeTest {
         // Test mixed content - only HTML parts should be escaped
         String input5 = "Expression: a < b, but also <span>text</span>";
         String result5 = HtmlEscapeUtils.escapeHtmlTags(input5);
-        Assertions.assertEquals("Expression: a &lt; b, but also &lt;span&gt;text&lt;/span&gt;", result5);
+        Assertions.assertEquals("Expression: a < b, but also &lt;span&gt;text&lt;/span&gt;", result5);
+    }
+
+    @Test
+    void testEscapeHtmlTagsPreservesTracebackAndMarkupNeighbors() {
+        String input = "in <module>: value < 10 and <b title=\"x > y\">bold</b> and value > 1";
+        String expected = "in <module>: value < 10 and &lt;b title=\"x &gt; y\"&gt;bold&lt;/b&gt; and value > 1";
+        Assertions.assertEquals(expected, HtmlEscapeUtils.escapeHtmlTags(input));
+        Assertions.assertEquals("<!-- comment --><!DOCTYPE html>", HtmlEscapeUtils.escapeHtmlTags("<!-- comment --><!DOCTYPE html>"));
+        Assertions.assertEquals("List<string>", HtmlEscapeUtils.escapeHtmlTags("List<string>"));
     }
 
     @Test

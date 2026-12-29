@@ -3,6 +3,7 @@ package ru.testit.services;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public class HtmlEscapeUtils {
@@ -13,21 +14,14 @@ public class HtmlEscapeUtils {
             "NO_ESCAPE_HTML"
     );
 
-    // Regex pattern to detect HTML tags
+    // Exclude Python traceback tokens and escape only Python-matched HTML tags.
     private static final Pattern HTML_TAG_PATTERN = Pattern.compile(
-            "<[a-zA-Z!/][^<>\"']*(?:\"[^\"]*\"[^<>\"']*|'[^']*'[^<>\"']*)*>"
+            "(?i)</?(?!(?:module|lambda|listcomp|genexpr|setcomp|dictcomp|stdin|string)\\b)[a-zA-Z][a-zA-Z0-9:_-]*(?:\\s+[a-zA-Z_:][-a-zA-Z0-9_:.]*(?:\\s*=\\s*(?:\"[^\"]*\"|'[^']*'|[^\\s>]+))?)*\\s*/?>"
     );
-
-    // Regex patterns to escape only non-escaped characters
-    private static final Pattern LESS_THAN_PATTERN = Pattern.compile("<");
-    private static final Pattern GREATER_THAN_PATTERN = Pattern.compile(">");
 
     /**
      * Escapes HTML tags to prevent XSS attacks.
-     * First checks if the string contains HTML tags using regex pattern.
-     * Only performs escaping if HTML tags are detected.
-     * Escapes all &lt; as \&lt; and &gt; as \&gt; only if they are not already escaped.
-     * Uses regex with negative lookbehind to avoid double escaping.
+     * Escapes matched HTML tags while preserving surrounding text.
      *
      * @param text The text to escape
      * @return Escaped text or original text if no HTML tags found
@@ -37,16 +31,18 @@ public class HtmlEscapeUtils {
             return null;
         }
 
-        // First check if the string contains HTML tags
-        if (!HTML_TAG_PATTERN.matcher(text).find()) {
-            return text; // No HTML tags found, return original string
+        Matcher matcher = HTML_TAG_PATTERN.matcher(text);
+        if (!matcher.find()) {
+            return text;
         }
 
-        // Use regex with negative lookbehind to escape only non-escaped characters
-        String result = LESS_THAN_PATTERN.matcher(text).replaceAll("&lt;");
-        result = GREATER_THAN_PATTERN.matcher(result).replaceAll("&gt;");
-
-        return result;
+        StringBuffer result = new StringBuffer();
+        do {
+            String escapedTag = matcher.group().replace("<", "&lt;").replace(">", "&gt;");
+            matcher.appendReplacement(result, Matcher.quoteReplacement(escapedTag));
+        } while (matcher.find());
+        matcher.appendTail(result);
+        return result.toString();
     }
 
     /**
